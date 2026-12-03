@@ -11,6 +11,7 @@ const INSTRUCTIONS = [
   'Lock & Scroll is an automotive locksmith\'s key catalog and inventory: keys by part number (pn) with FCC IDs, FIDs, chips, keyways, buttons, vehicle applications, stock on hand and distributor prices, plus job and purchase history.',
   'The data is what the app had at its last sync (snapshot_info gives the time).',
   'Part numbers are matched without case, spaces or dashes. A distributor SKU such as "YCKG#0011" is a part number. Some keys answer to more than one SKU (otherPns).',
+  'A key can carry several FIDs (fids), one per FCC ID its board covers; fid is the one it is filed under.',
   'To find a key for a car use find_keys_for_vehicle; for anything else use search_keys, then get_key for the full record.',
   'A key from a distributor listing lists its versions (e.g. OEM Board OEM Shell, OEM Recased (No Logo), New Aftermarket) under prices[].options; option.key is the part number that version is filed under. An OEM version carries the make\'s logo (logo, e.g. "GMC logo"); a recased or aftermarket (No Logo) version has none.',
   'Prices are in US dollars. Stock is units on hand. When the user has set up stock locations in the app, stockAt says where that stock is kept (e.g. {"Van": 2, "Garage": 5}; "Not placed" is stock not put in a location yet), so you can tell whether a key is in the van.'
