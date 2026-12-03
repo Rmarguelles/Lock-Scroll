@@ -4606,7 +4606,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v295</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v296</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -5410,7 +5410,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v295</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v296</p>
         </div>
 
         <div class="settings-section">
@@ -5422,7 +5422,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v295<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v296<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -28395,6 +28395,137 @@ function refreshVehicleYearViews() {
     }
 }
 
+// A stored price as shown: "$12.50" for an amount, a note ("Discontinued") as typed
+function formatPriceText(price) {
+    if (!isPriceLike(price)) return escapeJobText(String(price));
+    const n = parseFloat(String(price).replace(/^\$/, ''));
+    return '$' + n.toFixed(2);
+}
+
+// The price shown beside a part number on a year page
+function yearKeyPriceTag(pn) {
+    const pp = getKeyPricePoint(pn);
+    if (!pp) return '';
+    return ` <span style="color:var(--success);font-size:13px;font-weight:600;margin-left:6px;" title="${escapeJobText(pp.vendor)}">${formatPriceText(pp.price)}</span>`;
+}
+
+// What a year's keys of one key type have in common, gathered from the
+// production runs covering the year. As on a run's own page, a value set on
+// the run (Edit Data) replaces what its keys say.
+function renderVehicleYearSummary(runs, keys, keyType, year) {
+    const esc = escapeJobText;
+    const real = v => { const t = String(v || '').trim(); return t && !/^(n\/a|no remote|none|null|undefined)$/i.test(t); };
+    const addAll = (set, vals) => vals.forEach(v => String(v).split(',').forEach(part => { if (real(part)) set.add(part.trim()); }));
+    const keyways = new Set(), fccs = new Set(), chips = new Set(), freqs = new Set();
+    const series = [], directions = [], notes = [];
+
+    runs.forEach(v => {
+        const runKey = `${v.make}|${v.model}|${v.startYear}|${v.endYear}`;
+        const vd = lishiVehicleData[runKey] || {};
+        const runKeys = v.keys.filter(k => normalizeKeyType(k.keyType) === keyType);
+        const from = (override, pick) => override ? [override] : runKeys.flatMap(pick);
+        addAll(keyways, from(vd.keyway, k => [k.keyway]));
+        addAll(fccs, from(vd.fccid, k => getKeyFccIds(k).filter(f => String(f) !== String(k.pn))));
+        addAll(chips, from(vd.chip, k => [k.chip]));
+        addAll(freqs, from(vd.frequency, k => [k.frequency]));
+
+        const cs = Array.isArray(vd.codeSeries) && vd.codeSeries.length ? vd.codeSeries
+            : (typeof vd.codeSeries === 'string' && vd.codeSeries) ? [{ series: vd.codeSeries, years: '' }]
+            : (v.codeSeries || []);
+        cs.forEach(c => {
+            if (c && c.series && !series.some(x => x.series === c.series && (x.years || '') === (c.years || ''))) series.push(c);
+        });
+
+        const exception = typeof year === 'number' && vd.exceptions ? vd.exceptions[year] : null;
+        const dir = (exception && exception.direction) || vd.direction;
+        if (dir && !directions.includes(dir)) directions.push(dir);
+        if (vd.notes && !notes.includes(vd.notes)) notes.push(vd.notes);
+    });
+
+    const fids = new Set();
+    fccs.forEach(f => { const fid = lookupFidForFcc(f); if (fid) fids.add(fid); });
+
+    // Lishi tools for these keyways, matched as on a production run's page
+    const tools = new Map();
+    keyways.forEach(keyway => {
+        Object.entries(MASTER_LISHI_TOOLS).forEach(([toolName, toolData]) => {
+            if (toolData.keyways && toolData.keyways.some(kw =>
+                kw.toLowerCase().includes(keyway.toLowerCase()) || keyway.toLowerCase().includes(kw.toLowerCase()))) {
+                tools.set(toolName, !!(lishiInventory[toolName] || toolData).inStock);
+            }
+        });
+    });
+    const dirText = directions.map(d => d === 'CW' ? '↻ CW' : '↺ CCW').join(' / ');
+    const lishiHtml = [...tools.entries()].map(([name, have]) =>
+        `<div>${esc(name)} <span style="font-size:11px;font-family:inherit;color:${have ? 'var(--success)' : 'var(--dim)'};">${have ? '✓ have' : 'not owned'}</span></div>`).join('') +
+        (dirText ? `<div style="font-size:12px;font-family:inherit;color:var(--text);">Unlock ${dirText}</div>` : '');
+
+    const item = (label, value, highlight, wide) => value
+        ? `<div class="vehicle-info-item"${wide ? ' style="grid-column:1/-1;"' : ''}><div class="vehicle-info-label">${label}</div><div class="vehicle-info-value${highlight ? ' highlight' : ''}">${value}</div></div>` : '';
+    const list = set => [...set].map(esc).join(', ');
+    const plural = (label, set) => label + (set.size > 1 ? 's' : '');
+    const allRemoteOnly = keys.length > 0 && keys.every(isRemoteOnlyKey);
+    const runChips = runs.map(v => {
+        const runKey = `${v.make}|${v.model}|${v.startYear}|${v.endYear}`;
+        return `<span onclick="openProductionRun('${runKey.replace(/'/g, "\\'")}')" style="display:inline-block;padding:3px 10px;margin:0 6px 4px 0;border:1px solid var(--border);border-radius:12px;font-size:12px;cursor:pointer;">${esc(formatYearRange(v))} ›</span>`;
+    }).join('');
+
+    const cells =
+        item(plural('FID', fids), list(fids) || (fccs.size ? '<span style="color:var(--dim);font-family:inherit;">Not assigned</span>' : ''), true) +
+        item(plural('FCC ID', fccs), list(fccs), true) +
+        item(plural('Keyway', keyways), list(keyways), true) +
+        item('Lishi', lishiHtml, true) +
+        item(plural('Chip Type', chips), list(chips)) +
+        item('Frequency', list(freqs)) +
+        (allRemoteOnly ? '' : item('Code Series', series.map(c =>
+            `<div>${esc(c.series)}${c.years ? ` <span style="color:var(--dim);font-size:11px;">(${esc(c.years)})</span>` : ''}</div>`).join(''), true, true)) +
+        item(plural('Production Run', new Set(runs)), runChips, false, true) +
+        item('Notes', notes.map(n => `<div style="white-space:pre-wrap;">${esc(n)}</div>`).join(''), false, true);
+    if (!cells) return '';
+    return `<div class="vehicle-info-grid" style="margin:0 0 16px;">${cells}</div>`;
+}
+
+// Other versions of the page's keys from their distributor listings (OEM,
+// recased, aftermarket...) that are not already on the page as keys
+function getYearKeyVariations(keys) {
+    const shown = new Set(keys.map(k => importPnKey(k.pn)));
+    const seen = new Set();
+    const out = [];
+    keys.forEach(k => {
+        Object.entries(vendorPrices[k.pn] || {}).forEach(([vendor, e]) => {
+            (e && Array.isArray(e.variants) ? e.variants : []).forEach(v => {
+                if (!v || !v.vendorSku) return;
+                // The listing's own SKU is this key, already on the page
+                if (e.sku && importPnKey(v.vendorSku) === importPnKey(e.sku)) return;
+                const holder = findKeyBySku(v.vendorSku);
+                const pn = holder ? String(holder.pn) : String(v.vendorSku);
+                const id = importPnKey(pn);
+                if (shown.has(id) || seen.has(id)) return;
+                seen.add(id);
+                out.push({ pn, holder, vendor, label: v.label || v.condition || 'Option', price: v.price, of: String(k.pn), stock: holder ? (stockData[holder.pn] || 0) : 0 });
+            });
+        });
+    });
+    return out.sort((a, b) => b.stock - a.stock || a.pn.localeCompare(b.pn));
+}
+
+function renderYearVariationCard(v) {
+    const click = v.holder ? ` onclick="openKeyFromVehicle(-1, '${v.pn.replace(/'/g, "\\'")}', true)" style="cursor:pointer;"` : '';
+    return `
+        <div class="vehicle-key-card ${v.stock > 0 ? 'in-stock' : ''}"${click}>
+            <div class="vehicle-key-info">
+                <h4>${escapeJobText(v.pn)}${v.price ? ` <span style="color:var(--success);font-size:13px;font-weight:600;margin-left:6px;">${formatPriceText(v.price)}</span>` : ''}</h4>
+                <p>${escapeJobText(v.label)} • ${escapeJobText(v.vendor)}</p>
+                <p style="font-size:11px;color:var(--dim);">Version of ${escapeJobText(v.of)}</p>
+                ${v.holder ? stockWhereHtml(v.pn) : ''}
+            </div>
+            <div class="vehicle-key-stock">
+                <div class="count" style="color:${v.stock > 0 ? 'var(--success)' : 'var(--dim)'}">${v.stock}</div>
+                <div class="label">in stock</div>
+            </div>
+        </div>`;
+}
+
 // One key on a year page. "Listed" is the key's own year ranges for this
 // model that cover the year: where sources disagree by a year, it shows here.
 function renderYearKeyCard(key, make, model, year) {
@@ -28412,8 +28543,9 @@ function renderYearKeyCard(key, make, model, year) {
     return `
         <div class="vehicle-key-card ${stock > 0 ? 'in-stock' : ''}" onclick="openKeyFromVehicle(${keyIdx}, '${String(key.pn).replace(/'/g, "\\'")}', true)" style="cursor:pointer;">
             <div class="vehicle-key-info">
-                <h4>${escapeJobText(key.pn)}${dbKey.ilco && String(dbKey.ilco) !== String(key.pn) ? ` / ${escapeJobText(dbKey.ilco)}` : ''}${roleTags}</h4>
+                <h4>${escapeJobText(key.pn)}${yearKeyPriceTag(key.pn)}${dbKey.ilco && String(dbKey.ilco) !== String(key.pn) ? ` / ${escapeJobText(dbKey.ilco)}` : ''}${roleTags}</h4>
                 <p>${escapeJobText(dbKey.keyType || '')}${dbKey.buttons ? ` • ${escapeJobText(dbKey.buttons.split(':')[0])}` : ''}${fcc}</p>
+                ${stockWhereHtml(String(key.pn))}
                 ${listed ? `<p style="font-size:11px;color:var(--dim);">Listed ${escapeJobText(listed)}</p>` : ''}
             </div>
             <div class="vehicle-key-stock">
@@ -28717,19 +28849,34 @@ function renderVehicleYearPage() {
     runs.forEach(v => v.keys.forEach(k => {
         if (normalizeKeyType(k.keyType) === keyType && !keys.has(String(k.pn))) keys.set(String(k.pn), k);
     }));
+    // In stock first; within each group the cut keys come before remote-only
     const sorted = [...keys.values()].sort((a, b) =>
+        (isRemoteOnlyKey(a) ? 1 : 0) - (isRemoteOnlyKey(b) ? 1 : 0) ||
         (stockData[b.pn] || 0) - (stockData[a.pn] || 0) || String(a.pn).localeCompare(String(b.pn)));
-    const mainKeys = sorted.filter(k => !isRemoteOnlyKey(k));
-    const remoteKeys = sorted.filter(isRemoteOnlyKey);
+    const stocked = sorted.filter(k => (stockData[k.pn] || 0) > 0);
+    const others = sorted.filter(k => !((stockData[k.pn] || 0) > 0));
+    const variations = getYearKeyVariations(sorted);
     const yearLabel = year === 'all' ? 'all years' : year;
+    const sectionTitle = (text, first) => `<div class="vehicle-section-title" style="margin:${first ? '0' : '16px'} 0 8px;">${text}</div>`;
 
     let html = autelIKeyFlagHtml(make, model, keyType, year);
-    html += `<div class="vehicle-section-title" style="margin-bottom:8px;">Keys for ${yearLabel} (${sorted.length})</div>`;
-    if (!sorted.length) html += '<div style="color:var(--dim);font-size:13px;padding:8px 0 12px;">No keys listed for this year yet</div>';
-    html += mainKeys.map(k => renderYearKeyCard(k, make, model, year)).join('');
-    if (remoteKeys.length) {
-        html += `<div style="margin:16px 0 8px;padding-top:12px;border-top:1px dashed var(--border);font-size:12px;font-weight:700;color:var(--dim);text-transform:uppercase;letter-spacing:0.5px;">📡 Remote Only (${remoteKeys.length})</div>`;
-        html += remoteKeys.map(k => renderYearKeyCard(k, make, model, year)).join('');
+    html += renderVehicleYearSummary(runs, sorted, keyType, year);
+    if (!sorted.length) {
+        html += sectionTitle(`Keys for ${yearLabel} (0)`, true);
+        html += '<div style="color:var(--dim);font-size:13px;padding:8px 0 12px;">No keys listed for this year yet</div>';
+    }
+    if (stocked.length) {
+        html += sectionTitle(`✅ In stock (${stocked.length})`, true);
+        html += stocked.map(k => renderYearKeyCard(k, make, model, year)).join('');
+    }
+    if (others.length) {
+        html += sectionTitle(stocked.length ? `Other keys (${others.length})` : `Keys for ${yearLabel} (${others.length}) · none in stock`, !stocked.length);
+        html += others.map(k => renderYearKeyCard(k, make, model, year)).join('');
+    }
+    if (variations.length) {
+        html += sectionTitle(`Variations (${variations.length})`);
+        html += '<div style="font-size:11px;color:var(--dim);margin-bottom:8px;">Other versions of the keys above from the same distributor listing.</div>';
+        html += variations.map(renderYearVariationCard).join('');
     }
 
     html += `
