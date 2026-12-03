@@ -13,7 +13,7 @@ numbers in the same commit:
    (bump all three by 1, keep them in sync):
    - header badge: grep `Lock & Scroll <small`
    - Settings → App Updates: grep `Current: v`
-   - Settings → About footer: grep `Lock & Scroll v1`
+   - Settings → About footer: grep `Lock & Scroll v[0-9]`
 2. **Service worker cache** — `CACHE_NAME = 'lockscroll-v###'` at the top of
    `service-worker.js` (bump by 1). Without this, installed PWAs keep serving
    the old cached app and never see the change.
