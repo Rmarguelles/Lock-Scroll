@@ -3521,6 +3521,18 @@
             color: var(--bg);
         }
 
+        /* The Home button floats over the top right corner of every page:
+           each page header keeps that corner clear so nothing sits under it */
+        .detail-header, .fcc-header, .fid-header, .fid-detail-header,
+        .vehicle-header, .vehicle-detail-header, .settings-header, .panel-header,
+        .tools-header, .tool-detail-header, .programmers-header-top,
+        .lishi-lookup-header, .lishi-detail-header {
+            padding-right: 76px;
+        }
+        /* Header buttons that do not fit beside the title drop to a second row */
+        .add-inv-header, .lishi-detail-header { flex-wrap: wrap; row-gap: 10px; }
+        .add-inv-header-buttons { flex-wrap: wrap; }
+
         /* Bottom Nav */
         .bottom-nav {
             position: fixed;
@@ -4606,7 +4618,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v300</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v301</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -5424,7 +5436,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v300</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v301</p>
         </div>
 
         <div class="settings-section">
@@ -5436,7 +5448,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v300<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v301<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -6377,8 +6389,8 @@
     <div class="lishi-lookup-header">
         <button class="back-btn" onclick="closeLishiLookup()">←</button>
         <div>
-            <div class="lishi-lookup-title">🔧 Lishi Lookup</div>
-            <div style="color:var(--dim);font-size:12px;">Find Lishi tools by vehicle</div>
+            <div class="lishi-lookup-title" id="lishiLookupTitle">🔧 My Lishi Tools</div>
+            <div id="lishiLookupSubtitle" style="color:var(--dim);font-size:12px;">Tools I own and tools I still need</div>
         </div>
         <button class="my-lishi-btn" onclick="showMyLishiTools()">📋 My Tools</button>
     </div>
@@ -31105,17 +31117,10 @@ function findVehiclesForTool(toolName) {
 }
 
 function openLishiLookup() {
-    // Reset to vehicle lookup view
-    showingMyTools = false;
-    const btn = document.querySelector('.my-lishi-btn');
-    if (btn) {
-        btn.classList.remove('active');
-        btn.textContent = '📋 My Tools';
-    }
-    document.getElementById('lishiLookupFilters').style.display = '';
-
+    // Opens on My Tools (owned / not owned); Vehicle Lookup is one tap away
     buildLishiFilters();
-    document.getElementById('lishiLookupResults').innerHTML = '<div style="text-align:center;color:var(--dim);padding:40px;">Select a vehicle to see Lishi information</div>';
+    showingMyTools = false;
+    showMyLishiTools();
     document.getElementById('lishiLookupPanel').classList.add('on');
 }
 
@@ -31132,6 +31137,8 @@ function showMyLishiTools() {
     const btn = document.querySelector('.my-lishi-btn');
     const filters = document.getElementById('lishiLookupFilters');
 
+    document.getElementById('lishiLookupTitle').textContent = showingMyTools ? '🔧 My Lishi Tools' : '🔧 Lishi Lookup';
+    document.getElementById('lishiLookupSubtitle').textContent = showingMyTools ? 'Tools I own and tools I still need' : 'Find Lishi tools by vehicle';
     if (showingMyTools) {
         btn.classList.add('active');
         btn.textContent = '🔍 Vehicle Lookup';
