@@ -3533,6 +3533,70 @@
         .add-inv-header, .lishi-detail-header { flex-wrap: wrap; row-gap: 10px; }
         .add-inv-header-buttons { flex-wrap: wrap; }
 
+        /* Home screen: seven tiles everything funnels from. Sits over the key
+           list (header 100, old bottom nav 150) and under every panel (200+). */
+        .home-panel {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: var(--bg);
+            z-index: 160;
+            overflow-y: auto;
+            padding: 20px 16px 32px;
+        }
+        .home-panel.on { display: block; }
+        .home-title { font-size: 24px; font-weight: 700; padding-right: 60px; }
+        .home-sub { font-size: 12px; color: var(--dim); margin: 4px 0 20px; }
+        .home-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            max-width: 720px;
+            margin: 0 auto;
+        }
+        @media (min-width: 640px) { .home-grid { grid-template-columns: repeat(3, 1fr); } }
+        .home-tile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 124px;
+            padding: 16px 8px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            color: var(--text);
+            cursor: pointer;
+            font-family: inherit;
+        }
+        .home-tile:active { border-color: var(--accent); background: rgba(0,212,255,0.08); }
+        .home-tile .icon { font-size: 38px; line-height: 1; }
+        .home-tile .name { font-size: 16px; font-weight: 700; }
+        .home-tile .sub { font-size: 11px; color: var(--dim); min-height: 13px; }
+        .home-tile.wide { grid-column: 1 / -1; min-height: 76px; flex-direction: row; gap: 12px; }
+        .home-tile.wide .icon { font-size: 28px; }
+        /* The home screen replaces the old five-tab bar */
+        .bottom-nav { display: none; }
+
+        /* Job form and delivery panels */
+        .job-form-panel { display: none; position: fixed; inset: 0; background: var(--bg); z-index: 315; overflow-y: auto; }
+        .job-form-panel.on { display: block; }
+        .jf-body { padding: 16px; max-width: 720px; margin: 0 auto; }
+        .jf-label { font-size: 11px; color: var(--dim); text-transform: uppercase; display: block; margin: 14px 0 6px; }
+        .jf-row { display: flex; gap: 8px; }
+        .jf-row > * { flex: 1; min-width: 0; }
+        .jf-input { width: 100%; box-sizing: border-box; padding: 11px 10px; background: var(--card); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 15px; font-family: inherit; }
+        .jf-card { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; }
+        .jf-card.sel { border-color: var(--accent); background: rgba(0,212,255,0.07); }
+        .jf-chip { display: inline-block; padding: 1px 8px; margin: 0 4px 3px 0; border-radius: 10px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+        .jf-step { width: 36px; height: 36px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font-size: 18px; cursor: pointer; }
+        .jf-totals { margin-top: 14px; padding: 12px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; font-size: 13px; }
+        .jf-totals div { display: flex; justify-content: space-between; padding: 2px 0; }
+        .jf-save { width: 100%; margin: 18px 0 40px; padding: 15px; background: var(--accent); border: none; border-radius: 10px; color: var(--bg); font-size: 16px; font-weight: 700; cursor: pointer; }
+        .inv-action { flex: 1 1 calc(50% - 4px); padding: 12px 8px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
+        .inv-action.primary { border-color: var(--accent); color: var(--accent); }
+
         /* Bottom Nav */
         .bottom-nav {
             position: fixed;
@@ -4618,7 +4682,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v301</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v302</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -5390,8 +5454,8 @@
                 <button class="settings-nav-btn" onclick="openStockLocationsPanel()">
                     <span class="settings-nav-icon">📍</span>
                     <div class="settings-nav-info">
-                        <span class="settings-nav-title">Stock Locations</span>
-                        <span class="settings-nav-desc">Where your stock is kept: van, garage drawers, ...</span>
+                        <span class="settings-nav-title">Inventory &amp; Stock Locations</span>
+                        <span class="settings-nav-desc">Count stock, receive deliveries, van and garage</span>
                     </div>
                     <span class="settings-nav-arrow">→</span>
                 </button>
@@ -5436,7 +5500,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v301</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v302</p>
         </div>
 
         <div class="settings-section">
@@ -5448,7 +5512,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v301<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v302<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -5467,7 +5531,7 @@
 </div>
 
 <!-- Test Keys Panel -->
-<div class="panel" id="testKeysPanel">
+<div class="panel" id="testKeysPanel" style="z-index:211;">
     <div class="panel-header">
         <button class="back-btn" onclick="closeTestKeysPanel()">←</button>
         <h2>🗝️ Test Keys</h2>
@@ -5483,10 +5547,17 @@
 <div class="panel" id="stockLocationsPanel">
     <div class="panel-header">
         <button class="back-btn" onclick="closeStockLocationsPanel()">←</button>
-        <h2>📍 Stock Locations</h2>
+        <h2>📦 Inventory</h2>
     </div>
     <div style="padding:16px;">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+            <button class="inv-action primary" onclick="openDeliveryPanel()">📷 Receive delivery</button>
+            <button class="inv-action" onclick="openAddInventory()">➕ Add by FID</button>
+            <button class="inv-action" onclick="openTestKeysPanel()">🗝️ Test keys</button>
+            <button class="inv-action" onclick="openPurchaseHistory()">📜 Purchases</button>
+        </div>
         <div id="stockLocChips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
+        <div id="invCountBar" style="margin-top:12px;"></div>
         <input type="text" class="settings-search" id="stockLocSearch" placeholder="Search part number, FCC ID, vehicle..." oninput="renderStockLocList()" style="width:100%;box-sizing:border-box;margin-top:12px;">
         <div id="stockLocList" style="margin-top:12px;"></div>
         <div id="stockLocManage" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);"></div>
@@ -6645,7 +6716,7 @@
 </div>
 
 <!-- Edit Completed Job Modal -->
-<div class="modal" id="jobEditModal">
+<div class="modal" id="jobEditModal" style="z-index:325;">
     <div class="modal-content" style="max-height:90vh;overflow-y:auto;">
         <div class="modal-title">&#9998; Edit Job Record</div>
         <div id="jobEditInfo" style="font-size:13px;color:var(--dim);margin-bottom:12px;"></div>
@@ -6665,6 +6736,22 @@
             <label>Amount Charged ($)</label>
             <input type="number" class="modal-input" id="jobEditCharge" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
         </div>
+        <div class="modal-input-group">
+            <label>Other Costs ($)</label>
+            <input type="number" class="modal-input" id="jobEditOtherCost" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+        </div>
+        <div class="modal-input-group">
+            <label>Customer (optional)</label>
+            <input type="text" class="modal-input" id="jobEditCustomer">
+        </div>
+        <div class="modal-input-group">
+            <label>Location (optional)</label>
+            <input type="text" class="modal-input" id="jobEditLocation">
+        </div>
+        <label style="display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;cursor:pointer;">
+            <input type="checkbox" id="jobEditCustomerKeys" style="width:20px;height:20px;">
+            Customer provided the key(s)
+        </label>
         <div class="modal-input-group">
             <label>Job Notes</label>
             <textarea class="modal-input" id="jobEditNotes" rows="4"></textarea>
@@ -7564,10 +7651,12 @@
 <div class="purchase-history-panel" id="jobHistoryPanel">
     <div class="add-inv-header">
         <button class="back-btn" onclick="closeJobHistory()">←</button>
-        <div class="add-inv-title">💼 Job History</div>
+        <div class="add-inv-title">💼 Jobs</div>
+        <button onclick="openJobForm()" style="margin-left:auto;padding:10px 16px;background:var(--accent);border:none;border-radius:8px;color:var(--bg);font-size:14px;font-weight:700;cursor:pointer;">＋ New Job</button>
     </div>
+    <div id="jobHistorySummary" style="display:flex;gap:8px;padding:12px 16px 0;"></div>
     <div class="purchase-history-filters">
-        <input type="text" class="add-inv-input" id="jobHistorySearch" placeholder="Search vehicle, notes, keys..." oninput="filterJobHistory()">
+        <input type="text" class="add-inv-input" id="jobHistorySearch" placeholder="Search vehicle, customer, keys, notes..." oninput="filterJobHistory()">
     </div>
     <div class="purchase-history-list" id="jobHistoryList"></div>
 </div>
@@ -8127,6 +8216,199 @@
 
 <!-- FCCID datalist for autocomplete -->
 <datalist id="fccidDatalist"></datalist>
+
+<!-- Home screen -->
+<div class="home-panel on" id="homePanel">
+    <div class="home-title">🔐 Lock & Scroll</div>
+    <div class="home-sub" id="homeSub">&nbsp;</div>
+    <div class="home-grid">
+        <button class="home-tile" onclick="homeOpen('keys')"><span class="icon">🔑</span><span class="name">Keys</span><span class="sub" id="homeTileKeys"></span></button>
+        <button class="home-tile" onclick="homeOpen('vehicle')"><span class="icon">🚗</span><span class="name">Vehicle</span><span class="sub">Year, make, model</span></button>
+        <button class="home-tile" onclick="homeOpen('jobs')"><span class="icon">💼</span><span class="name">Jobs</span><span class="sub" id="homeTileJobs"></span></button>
+        <button class="home-tile" onclick="homeOpen('inventory')"><span class="icon">📦</span><span class="name">Inventory</span><span class="sub" id="homeTileInventory"></span></button>
+        <button class="home-tile" onclick="homeOpen('tools')"><span class="icon">🔧</span><span class="name">Tools</span><span class="sub">Lishi, programmers</span></button>
+        <button class="home-tile" onclick="homeOpen('fid')"><span class="icon">📋</span><span class="name">FID</span><span class="sub">Lookup by FID</span></button>
+        <button class="home-tile wide" onclick="homeOpen('settings')"><span class="icon">⚙️</span><span class="name">Settings</span></button>
+    </div>
+</div>
+
+<!-- Log a Job -->
+<div class="job-form-panel" id="jobFormPanel">
+    <div class="add-inv-header">
+        <button class="back-btn" onclick="closeJobForm()">←</button>
+        <div class="add-inv-title">💼 New Job</div>
+    </div>
+    <div class="jf-body">
+        <label class="jf-label" style="margin-top:0;">Date</label>
+        <input type="date" class="jf-input" id="jobFormDate">
+
+        <label class="jf-label">Vehicle</label>
+        <div class="jf-row" id="jobFormVehiclePick">
+            <select class="jf-input" id="jobFormYear" onchange="onJobFormVehicleChange()" style="flex:0.8;"></select>
+            <select class="jf-input" id="jobFormMake" onchange="onJobFormVehicleChange()"></select>
+            <select class="jf-input" id="jobFormModel" onchange="onJobFormVehicleChange()"></select>
+        </div>
+        <div class="jf-row" id="jobFormVehicleType" style="display:none;">
+            <input type="number" class="jf-input" id="jobFormYearText" placeholder="Year" inputmode="numeric" style="flex:0.8;" oninput="onJobFormVehicleChange()">
+            <input type="text" class="jf-input" id="jobFormMakeText" placeholder="Make" oninput="onJobFormVehicleChange()">
+            <input type="text" class="jf-input" id="jobFormModelText" placeholder="Model" oninput="onJobFormVehicleChange()">
+        </div>
+        <button id="jobFormVehicleToggle" onclick="toggleJobFormFreeVehicle()" style="background:none;border:none;padding:6px 0 0;color:var(--accent);font-size:12px;cursor:pointer;">Vehicle not in the list? Type it</button>
+
+        <label class="jf-label">Job type (optional)</label>
+        <select class="jf-input" id="jobFormType"></select>
+
+        <div id="jobFormStockFromRow" style="display:none;">
+            <label class="jf-label">Keys came from</label>
+            <select class="jf-input" id="jobFormStockFrom" onchange="renderJobFormKeys(); renderJobFormTestKeys()"></select>
+        </div>
+
+        <label class="jf-label">Keys used <span id="jobFormKeysHint" style="text-transform:none;"></span></label>
+        <div id="jobFormKeysList"></div>
+        <input type="text" class="jf-input" id="jobFormKeySearch" placeholder="Used a different key? Search part number, FCC ID..." oninput="renderJobFormKeySearch()" style="margin-top:4px;font-size:13px;">
+        <div id="jobFormKeySearchResults"></div>
+
+        <label class="jf-label">Test keys used</label>
+        <div id="jobFormTestKeysList"></div>
+        <select class="jf-input" id="jobFormTestKeyAdd" onchange="addJobFormTestKey(this.value); this.value='';" style="font-size:13px;"></select>
+
+        <label class="jf-label">Customer's own keys</label>
+        <label style="display:flex;align-items:center;gap:10px;padding:11px 10px;background:var(--card);border:1px solid var(--border);border-radius:8px;font-size:14px;cursor:pointer;">
+            <input type="checkbox" id="jobFormCustomerKeys" style="width:20px;height:20px;">
+            Customer provided the key(s)
+        </label>
+
+        <div class="jf-row">
+            <div>
+                <label class="jf-label">Charged ($)</label>
+                <input type="number" class="jf-input" id="jobFormCharge" min="0" step="0.01" inputmode="decimal" placeholder="0.00" oninput="updateJobFormTotals()">
+            </div>
+            <div>
+                <label class="jf-label">Other costs ($)</label>
+                <input type="number" class="jf-input" id="jobFormOtherCost" min="0" step="0.01" inputmode="decimal" placeholder="tokens, fuel..." oninput="updateJobFormTotals()">
+            </div>
+        </div>
+        <div class="jf-totals" id="jobFormTotals"></div>
+
+        <div class="jf-row">
+            <div>
+                <label class="jf-label">Customer (optional)</label>
+                <input type="text" class="jf-input" id="jobFormCustomer" placeholder="Name">
+            </div>
+            <div>
+                <label class="jf-label">Location (optional)</label>
+                <input type="text" class="jf-input" id="jobFormLocation" placeholder="Shop, address, city">
+            </div>
+        </div>
+        <label class="jf-label">Notes (optional)</label>
+        <textarea class="jf-input" id="jobFormNotes" rows="3"></textarea>
+
+        <button class="jf-save" onclick="saveJobForm()">Save Job</button>
+    </div>
+</div>
+
+<!-- Receive a delivery: photo or pasted text of a packing slip / invoice -->
+<div class="job-form-panel" id="deliveryPanel" style="z-index:312;">
+    <div class="add-inv-header">
+        <button class="back-btn" onclick="closeDeliveryPanel()">←</button>
+        <div class="add-inv-title">📷 Receive Delivery</div>
+    </div>
+    <div class="jf-body">
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button class="inv-action primary" onclick="document.getElementById('deliveryPhotoInput').click()">📷 Take photo of slip</button>
+            <button class="inv-action" onclick="document.getElementById('deliveryImageInput').click()">🖼 Choose image</button>
+            <button class="inv-action" onclick="toggleDeliveryText()" style="flex-basis:100%;">📋 Paste or fix the text</button>
+        </div>
+        <input type="file" id="deliveryPhotoInput" accept="image/*" capture="environment" onchange="onDeliveryImage(event)" style="display:none;">
+        <input type="file" id="deliveryImageInput" accept="image/*" onchange="onDeliveryImage(event)" style="display:none;">
+        <div id="deliveryTextBox" style="display:none;margin-top:8px;">
+            <textarea class="jf-input" id="deliveryText" rows="6" placeholder="Paste the invoice or packing slip text here (from an email, PDF...)" style="font-size:12px;font-family:monospace;"></textarea>
+            <button class="inv-action primary" onclick="readDeliveryText()" style="width:100%;margin-top:6px;">Find keys in this text</button>
+        </div>
+        <div id="deliveryStatus" style="font-size:12px;color:var(--dim);margin-top:8px;min-height:16px;"></div>
+
+        <div class="jf-row">
+            <div>
+                <label class="jf-label">Vendor</label>
+                <select class="jf-input" id="deliveryVendor"></select>
+            </div>
+            <div>
+                <label class="jf-label">Date</label>
+                <input type="date" class="jf-input" id="deliveryDate">
+            </div>
+        </div>
+        <div class="jf-row">
+            <div>
+                <label class="jf-label">Invoice / order #</label>
+                <input type="text" class="jf-input" id="deliveryInvoice" placeholder="optional">
+            </div>
+            <div id="deliveryLocBox">
+                <label class="jf-label">Goes into</label>
+                <select class="jf-input" id="deliveryLoc"></select>
+            </div>
+        </div>
+
+        <label class="jf-label">Keys in this delivery <span id="deliveryCount" style="text-transform:none;"></span></label>
+        <div id="deliveryItems"></div>
+        <input type="text" class="jf-input" id="deliverySearch" placeholder="+ Add a key: part number, FCC ID, vehicle..." oninput="renderDeliverySearch()" style="font-size:13px;">
+        <div id="deliverySearchResults"></div>
+        <button class="inv-action" onclick="openQuickKeyModal('')" style="width:100%;margin-top:8px;">➕ New key that isn't in the app yet</button>
+
+        <div id="deliveryUnmatchedBox" style="display:none;">
+            <label class="jf-label">Lines not recognized</label>
+            <div id="deliveryUnmatched"></div>
+        </div>
+
+        <button class="jf-save" id="deliverySaveBtn" onclick="saveDelivery()">Add to Stock</button>
+    </div>
+</div>
+
+<!-- Quick new key (from a delivery) -->
+<div class="modal" id="quickKeyModal" style="z-index:330;">
+    <div class="modal-content" style="max-height:90vh;overflow-y:auto;">
+        <div class="modal-title">➕ New Key</div>
+        <div style="font-size:12px;color:var(--dim);margin-bottom:12px;">Just enough to stock it now. Open it under Keys later to fill in the rest.</div>
+        <div class="modal-input-group">
+            <label>Part number</label>
+            <input type="text" class="modal-input" id="quickKeyPn" autocapitalize="characters">
+        </div>
+        <div class="modal-input-group">
+            <label>Same key as (optional — copies its vehicles, chip, keyway, buttons)</label>
+            <input type="text" class="modal-input" id="quickKeyLike" list="quickKeyLikeList" placeholder="An existing part number" oninput="onQuickKeyLikeChange()">
+            <datalist id="quickKeyLikeList"></datalist>
+            <div id="quickKeyLikeInfo" style="font-size:11px;color:var(--dim);margin-top:4px;"></div>
+        </div>
+        <div class="modal-input-group">
+            <label>Type</label>
+            <select class="modal-input" id="quickKeyBrand"></select>
+        </div>
+        <div id="quickKeyOwnFields">
+            <div class="modal-input-group">
+                <label>Key type</label>
+                <select class="modal-input" id="quickKeyType">
+                    <option value="">Select...</option>
+                    <option>Proximity</option><option>Remote Head Key</option><option>Flip Key</option><option>PEPS Flip Key</option><option>Fobik</option><option>Chip Key</option><option>Non-Chip Key</option><option>Shell Key</option><option>Remote Only</option>
+                </select>
+            </div>
+            <div class="modal-input-group">
+                <label>FCC ID (optional)</label>
+                <input type="text" class="modal-input" id="quickKeyFcc" list="fccidDatalist">
+            </div>
+            <div class="modal-input-group">
+                <label>Keyway (optional)</label>
+                <input type="text" class="modal-input" id="quickKeyKeyway">
+            </div>
+        </div>
+        <div class="modal-input-group">
+            <label>Logo (optional)</label>
+            <input type="text" class="modal-input" id="quickKeyLogo" placeholder="e.g. Ford logo — leave empty for none">
+        </div>
+        <div class="modal-btns">
+            <button class="modal-btn secondary" onclick="closeQuickKeyModal()">Cancel</button>
+            <button class="modal-btn primary" onclick="saveQuickKey()">Create Key</button>
+        </div>
+    </div>
+</div>
 
 <!-- Bottom Navigation -->
 <div class="bottom-nav">
@@ -8703,8 +8985,11 @@ function buildAgentSnapshot() {
         })),
         jobs: (jobHistory || []).slice(0, AGENT_JOBS_KEPT).map(j => agentCompact({
             id: j.id, completedAt: j.completedAt, make: j.make, model: j.model, startYear: j.startYear, endYear: j.endYear,
-            jobType: j.jobType || null, label: j.label || null,
-            keysUsed: (j.keysUsed || []).map(u => ({ pn: String(u.pn), qty: u.qty })),
+            jobType: j.jobType || null, label: j.label || null, year: j.year || null,
+            customer: j.customer || null, location: j.location || null, customerKeys: j.customerKeys || null,
+            partsCost: jobPartsCost(j) || null, otherCost: j.otherCost || null, net: j.charge > 0 ? jobNet(j) : null,
+            testKeys: Array.isArray(j.testKeys) && j.testKeys.length ? j.testKeys : null,
+            keysUsed: (j.keysUsed || []).map(u => agentCompact({ pn: String(u.pn), qty: u.qty, kind: u.kind || null })),
             testKeysUsed: j.testKeysUsed || null, testKeyway: j.testKeyway || null, testKeyPn: j.testKeyPn || null,
             stockFrom: j.stockFrom || null,
             equipment: j.cables || null, charge: j.charge || null, durationMin: j.durationMin || null,
@@ -12652,6 +12937,7 @@ async function init() {
     document.getElementById('aboutKeyways').textContent = keyways.size;
     
     updateVendorCount();
+    renderHome();
     
     // Register service worker for PWA (with cache-busting version)
     if ('serviceWorker' in navigator) {
@@ -17474,6 +17760,7 @@ function renderStockLocations() {
         stockLocView = stockLocations.jobLoc || (stockLocations.locations[0] || {}).id || '*';
     }
     renderStockLocChips();
+    renderInvCountBar();
     renderStockLocList();
     renderStockLocManage();
 }
@@ -17510,43 +17797,67 @@ function stockLocKeyMatches(key, q) {
 
 function renderStockLocList() {
     const el = document.getElementById('stockLocList');
-    if (!hasStockLocations()) {
-        el.innerHTML = '<div class="add-inv-placeholder">Add the places you keep stock below (e.g. Van, Garage). Then every key shows how many are in each one.</div>';
-        return;
-    }
-    const view = stockLocView;
+    const hasLocs = hasStockLocations();
+    const view = invView();
     const q = (document.getElementById('stockLocSearch').value || '').toLowerCase().trim();
-    const atView = pn => view === '*' ? (stockData[pn] || 0) : getStockQtyAt(pn, view);
+    const atView = pn => invQtyAt(pn, view);
+    // All stock is a read-only total once there are locations: counts change in a location
+    const totalOnly = view === '*' && hasLocs;
+    const counted = pn => !!invCounted[view + '|' + pn];
     let items;
     if (q) {
         // Searching: any matching key, so one can be counted or moved here
-        items = DB.filter(k => stockLocKeyMatches(k, q) && (view !== '*' || stockData[k.pn] > 0))
+        items = DB.filter(k => stockLocKeyMatches(k, q) && (!totalOnly || stockData[k.pn] > 0))
             .map(k => ({ pn: String(k.pn), key: k }));
     } else {
-        items = Object.keys(stockData).filter(pn => atView(pn) > 0)
+        items = Object.keys(stockData).filter(pn => atView(pn) > 0 || (invCountMode && counted(pn)))
             .map(pn => ({ pn, key: DB.find(k => String(k.pn) === pn) || null }));
+        if (invCountMode && invHideCounted) items = items.filter(it => !counted(it.pn));
     }
-    items.sort((a, b) => atView(b.pn) - atView(a.pn) || a.pn.localeCompare(b.pn, undefined, { numeric: true }));
-    const shown = items.slice(0, 100);
+    // A count goes in part-number order, like the drawers; otherwise most first
+    items.sort((a, b) => (invCountMode ? 0 : atView(b.pn) - atView(a.pn)) || a.pn.localeCompare(b.pn, undefined, { numeric: true }));
+    const cap = invCountMode ? 500 : 100;
+    const shown = items.slice(0, cap);
+    const hint = hasLocs ? '' : '<div style="font-size:11px;color:var(--dim);margin-bottom:10px;">Add the places you keep stock below (e.g. Van, Garage) and every key shows how many are in each one.</div>';
     if (shown.length === 0) {
-        el.innerHTML = `<div class="add-inv-placeholder">${q ? 'No keys match your search' : view === '*' ? 'No stock on hand' : `Nothing in ${escapeJobText(stockLocationName(view))} yet — search for a key to add or move it here`}</div>`;
+        el.innerHTML = hint + `<div class="add-inv-placeholder">${q ? 'No keys match your search' : invCountMode && invHideCounted ? 'Everything here is checked ✓' : view === '*' ? 'No stock on hand' : `Nothing in ${escapeJobText(stockLocationName(view))} yet — search for a key to add or move it here`}</div>`;
         return;
     }
-    el.innerHTML = shown.map(({ pn, key }) => {
+    const stepBtn = 'width:36px;height:36px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:18px;cursor:pointer;';
+    const smallBtn = 'padding:5px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--accent);font-size:12px;cursor:pointer;white-space:nowrap;';
+    const others = hasLocs && view !== '*' ? stockLocations.locations.filter(l => l.id !== view) : [];
+    el.innerHTML = hint + shown.map(({ pn, key }) => {
         const pnArg = jsArg(pn);
+        const viewArg = jsArg(view);
         const idx = key ? DB.indexOf(key) : -1;
+        const qty = atView(pn);
         const veh = key ? (key.vehicles || []).slice(0, 2).map(v => `${v.make} ${v.model}`).join(', ') + ((key.vehicles || []).length > 2 ? ` +${key.vehicles.length - 2}` : '') : '';
-        const sub = [key && key.keyType, veh].filter(Boolean).join(' • ');
-        const elsewhere = getStockBreakdown(pn).filter(r => r.qty > 0 && (view === '*' || r.id !== view));
+        const sub = [key && key.keyType, keyKindLabel(key, pn), veh].filter(Boolean).join(' • ');
+        const elsewhere = hasLocs ? getStockBreakdown(pn).filter(r => r.qty > 0 && (view === '*' || r.id !== view)) : [];
         const spot = view && view !== '*' ? getStockSpot(pn, view) : '';
         const spotBtn = view && view !== '*'
-            ? `<button onclick="event.stopPropagation();editStockSpot('${pnArg}', '${jsArg(view)}')" style="background:none;border:none;padding:0;font-size:11px;cursor:pointer;color:${spot ? 'var(--text)' : 'var(--dim)'};">${spot ? '📍 ' + escapeJobText(spot) + ' ✎' : '+ where'}</button>`
+            ? `<button onclick="event.stopPropagation();editStockSpot('${pnArg}', '${viewArg}')" style="background:none;border:none;padding:0;font-size:11px;cursor:pointer;color:${spot ? 'var(--text)' : 'var(--dim)'};">${spot ? '📍 ' + escapeJobText(spot) + ' ✎' : '+ where'}</button>`
             : '';
-        const right = view === '*'
+        const isCounted = invCountMode && counted(pn);
+        const check = invCountMode && !totalOnly
+            ? `<button onclick="event.stopPropagation();toggleInvCounted('${pnArg}')" title="Counted" style="${stepBtn}margin-right:4px;${isCounted ? 'background:var(--success);border-color:var(--success);color:#000;font-weight:700;' : 'color:var(--dim);'}">✓</button>`
+            : '';
+        const right = totalOnly
             ? `<div style="font-weight:700;font-size:16px;color:var(--success);flex-shrink:0;">${stockData[pn] || 0}</div>`
-            : stockLocStepper(`adjustStockAtLoc('${pnArg}', '${jsArg(view)}', -1)`, `adjustStockAtLoc('${pnArg}', '${jsArg(view)}', 1)`, atView(pn));
+            : `<div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">${check}
+                    <button onclick="event.stopPropagation();invAdjust('${pnArg}', '${viewArg}', -1)" style="${stepBtn}">−</button>
+                    <button onclick="event.stopPropagation();invSetCount('${pnArg}', '${viewArg}')" title="Type the count" style="min-width:40px;height:36px;background:none;border:1px dashed var(--border);border-radius:8px;font-weight:700;font-size:16px;cursor:pointer;color:${qty > 0 ? 'var(--success)' : 'var(--dim)'};">${qty}</button>
+                    <button onclick="event.stopPropagation();invAdjust('${pnArg}', '${viewArg}', 1)" style="${stepBtn}">+</button>
+                </div>`;
+        // One tap sends one key to another location; Move does several at once
+        const quick = others.length <= 3 && qty > 0
+            ? others.map(l => `<button onclick="event.stopPropagation();invMoveOne('${pnArg}', '${viewArg}', '${jsArg(l.id)}')" style="${smallBtn}">1 → ${escapeJobText(l.name)}</button>`).join('')
+            : '';
+        const moveBtn = hasLocs && stockData[pn] > 0
+            ? `<button onclick="event.stopPropagation();openMoveStockModal('${pnArg}', ${view === '*' ? 'undefined' : `'${viewArg}'`}${view !== '*' && qty === 0 ? `, '${viewArg}'` : ''})" style="${smallBtn}">⇄ Move</button>`
+            : '';
         return `
-            <div class="stock-loc-item" style="padding:10px 12px;background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;">
+            <div class="stock-loc-item" style="padding:10px 12px;background:var(--card);border:1px solid ${isCounted ? 'var(--success)' : 'var(--border)'};border-radius:10px;margin-bottom:8px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                     <div style="min-width:0;${idx >= 0 ? 'cursor:pointer;' : ''}"${idx >= 0 ? ` onclick="openKey(${idx})"` : ''}>
                         <div style="font-weight:700;font-size:15px;">${escapeJobText(pn)}</div>
@@ -17556,10 +17867,10 @@ function renderStockLocList() {
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;font-size:11px;color:var(--dim);">
                     <div style="min-width:0;">${spotBtn}${spotBtn && elsewhere.length ? ' · ' : ''}${elsewhere.length ? (view === '*' ? '' : 'Also: ') + elsewhere.map(r => `${escapeJobText(r.name)} ${r.qty}`).join(', ') : ''}</div>
-                    ${stockData[pn] > 0 ? `<button onclick="event.stopPropagation();openMoveStockModal('${pnArg}', ${view === '*' ? 'undefined' : `'${jsArg(view)}'`}${view !== '*' && atView(pn) === 0 ? `, '${jsArg(view)}'` : ''})" style="padding:4px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--accent);font-size:11px;cursor:pointer;flex-shrink:0;">⇄ ${view !== '*' && atView(pn) === 0 ? 'Move here' : 'Move'}</button>` : ''}
+                    <div style="display:flex;gap:6px;flex-shrink:0;">${quick}${moveBtn}</div>
                 </div>
             </div>`;
-    }).join('') + (items.length > shown.length ? `<div style="text-align:center;font-size:11px;color:var(--dim);padding:8px;">Showing 100 of ${items.length} — search to narrow</div>` : '');
+    }).join('') + (items.length > shown.length ? `<div style="text-align:center;font-size:11px;color:var(--dim);padding:8px;">Showing ${cap} of ${items.length} — search to narrow</div>` : '');
 }
 
 function renderStockLocManage() {
@@ -20251,6 +20562,13 @@ function goHome() {
     if (navBtns[0]) {
         navBtns[0].classList.add('active');
     }
+
+    document.getElementById('jobFormPanel').classList.remove('on');
+    jobForm = null;
+    document.getElementById('deliveryPanel').classList.remove('on');
+    delivery = null;
+    document.getElementById('quickKeyModal').classList.remove('on');
+    showHome();
 }
 
 // ===================== TOOLS & EQUIPMENT MODULE =====================
@@ -33174,7 +33492,7 @@ function openJobEditModal(jobId) {
     if (!rec) { toast('Job record not found'); return; }
     jobEditRecordId = rec.id;
     document.getElementById('jobEditInfo').textContent =
-        `${rec.make} ${rec.model} ${rec.startYear}-${rec.endYear} \u2022 ` + new Date(rec.completedAt).toLocaleDateString();
+        `${jobVehicleTitle(rec)} \u2022 ` + new Date(rec.completedAt).toLocaleDateString();
     document.getElementById('jobEditType').innerHTML = '<option value="">(none)</option>' + JOB_TYPES.map(t =>
         `<option value="${t}"${t === rec.jobType ? ' selected' : ''}>${t}</option>`
     ).join('');
@@ -33182,6 +33500,10 @@ function openJobEditModal(jobId) {
     document.getElementById('jobEditCables').value = rec.cables || '';
     document.getElementById('jobEditCharge').value = rec.charge > 0 ? rec.charge : '';
     document.getElementById('jobEditNotes').value = rec.notes || '';
+    document.getElementById('jobEditOtherCost').value = rec.otherCost > 0 ? rec.otherCost : '';
+    document.getElementById('jobEditCustomer').value = rec.customer || '';
+    document.getElementById('jobEditLocation').value = rec.location || '';
+    document.getElementById('jobEditCustomerKeys').checked = !!rec.customerKeys;
     document.getElementById('jobEditModal').classList.add('on');
 }
 
@@ -33198,6 +33520,13 @@ function saveJobEdit() {
     rec.cables = document.getElementById('jobEditCables').value.trim();
     rec.charge = parseFloat(document.getElementById('jobEditCharge').value) || 0;
     rec.notes = document.getElementById('jobEditNotes').value.trim();
+    rec.otherCost = parseFloat(document.getElementById('jobEditOtherCost').value) || 0;
+    rec.customer = document.getElementById('jobEditCustomer').value.trim();
+    rec.location = document.getElementById('jobEditLocation').value.trim();
+    rec.customerKeys = document.getElementById('jobEditCustomerKeys').checked;
+    // The parts cost is kept as it was when the job was logged
+    rec.partsCost = jobPartsCost(rec);
+    rec.net = jobNet(rec);
     rec.editedAt = new Date().toISOString();
     saveJobHistory();
     closeJobEditModal();
@@ -33492,6 +33821,15 @@ function saveJobComplete() {
         saveTestKeyInventory();
     }
     if (!record.testKeyPn) delete record.testKeyPn;
+    record.keysUsed.forEach(k => {
+        const dbKey = findDbKey(k.pn);
+        k.cost = getKeyUnitCost(k.pn);
+        k.kind = keyKindLabel(dbKey, k.pn);
+        k.logo = keyLogoLabel(dbKey);
+        k.buttons = (dbKey && dbKey.buttons) || '';
+    });
+    record.partsCost = jobPartsCost(record);
+    record.net = jobNet(record);
 
     jobHistory.unshift(record);
     saveJobHistory();
@@ -33505,18 +33843,19 @@ function saveJobComplete() {
 function renderJobRecordCard(job, viewingVehicleKey) {
     const completed = new Date(job.completedAt);
     const dateStr = completed.toLocaleDateString() + ' ' + completed.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const otherEntry = viewingVehicleKey && job.vehicleKey !== viewingVehicleKey
+    const otherEntry = viewingVehicleKey && !job.year && job.vehicleKey !== viewingVehicleKey
         ? `<span style="font-size:10px;color:var(--dim);"> (logged on ${job.startYear}-${job.endYear} entry)</span>` : '';
     const typeChip = job.jobType
         ? `<span style="padding:2px 8px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:10px;font-size:11px;color:var(--accent);font-weight:700;">${escapeJobText(jobTypeShort(job.jobType))}</span> `
         : '';
-    const keyChips = (job.keysUsed || []).map(k =>
-        `<span style="padding:2px 8px;background:rgba(0,212,255,0.15);border-radius:10px;font-size:11px;color:var(--accent);">${k.qty}× ${escapeJobText(k.pn)}</span>`
-    ).join('');
+    const keyChips = jobKeysUsedHtml(job);
+    const testText = jobTestKeysText(job);
+    const net = jobNet(job);
+    const who = [job.customer ? '👤 ' + escapeJobText(job.customer) : '', job.location ? '📍 ' + escapeJobText(job.location) : ''].filter(Boolean).join(' &nbsp; ');
     return '<div class="purchase-item">' +
         '<div class="purchase-item-header">' +
             '<div>' +
-                '<div class="purchase-item-pn">' + typeChip + escapeJobText(`${job.make} ${job.model} ${job.startYear}-${job.endYear}`) + (job.label ? ' <span style="color:var(--accent2);font-size:12px;">— ' + escapeJobText(job.label) + '</span>' : '') + '</div>' +
+                '<div class="purchase-item-pn">' + typeChip + escapeJobText(jobVehicleTitle(job)) + (job.label ? ' <span style="color:var(--accent2);font-size:12px;">— ' + escapeJobText(job.label) + '</span>' : '') + '</div>' +
                 '<div style="font-size:12px;color:var(--dim);">' + dateStr + (job.durationMin ? ' • ' + formatJobDuration(job.durationMin) : '') + otherEntry + '</div>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:8px;">' +
@@ -33524,10 +33863,13 @@ function renderJobRecordCard(job, viewingVehicleKey) {
                 '<button onclick="event.stopPropagation();openJobEditModal(\'' + String(job.id).replace(/'/g, "\\'") + '\')" style="background:none;border:1px solid var(--border);border-radius:6px;color:var(--dim);cursor:pointer;font-size:12px;padding:4px 8px;">\u270E Edit</button>' +
             '</div>' +
         '</div>' +
-        '<div class="purchase-item-details" style="flex-wrap:wrap;gap:6px;">' +
-            (keyChips || '<span style="font-size:11px;color:var(--dim);">No inventory keys used</span>') +
-            (job.testKeysUsed > 0 ? '<span style="font-size:11px;color:var(--dim);">Test keys: ' + job.testKeysUsed + (job.testKeyPn ? ' × ' + escapeJobText(job.testKeyPn) : '') + (job.testKeyway && job.testKeyway !== job.testKeyPn ? ' (' + escapeJobText(job.testKeyway) + ')' : '') + '</span>' : '') +
+        (who ? '<div style="font-size:12px;margin-top:6px;">' + who + '</div>' : '') +
+        '<div style="margin-top:6px;">' +
+            (keyChips || '<div style="font-size:11px;color:var(--dim);">No inventory keys used</div>') +
+            (job.customerKeys ? '<div style="font-size:12px;margin-top:4px;color:var(--accent2);">🤝 Customer provided the key(s)</div>' : '') +
+            (testText ? '<div style="font-size:11px;color:var(--dim);margin-top:4px;">Test keys: ' + escapeJobText(testText) + '</div>' : '') +
         '</div>' +
+        (job.charge > 0 || jobPartsCost(job) > 0 ? '<div style="margin-top:6px;font-size:12px;color:var(--dim);">Charged ' + fmtMoney(job.charge || 0) + ' − parts ' + fmtMoney(jobPartsCost(job)) + (job.otherCost > 0 ? ' − other ' + fmtMoney(job.otherCost) : '') + ' = <span style="font-weight:700;color:' + (net >= 0 ? 'var(--success)' : '#ff4444') + ';">net ' + fmtMoney(net) + '</span></div>' : '') +
         (job.cables ? '<div style="margin-top:6px;font-size:12px;color:var(--text);">🔌 Cables/adapters: ' + escapeJobText(job.cables) + '</div>' : '') +
         (job.notes ? '<div style="margin-top:6px;padding:8px;background:var(--bg);border-left:3px solid cornflowerblue;border-radius:4px;font-size:12px;color:var(--text);white-space:pre-wrap;">📝 ' + escapeJobText(job.notes) + '</div>' : '') +
         (job.completedBy && job.completedBy !== 'Unknown' ? '<div style="font-size:10px;color:var(--dim);margin-top:4px;">' + escapeJobText(job.completedBy) + '</div>' : '') +
@@ -33557,8 +33899,9 @@ function closeJobHistory() {
 }
 
 function renderJobHistory() {
+    renderJobHistorySummary();
     if (jobHistory.length === 0) {
-        document.getElementById('jobHistoryList').innerHTML = '<div class="add-inv-placeholder">No jobs logged yet</div>';
+        document.getElementById('jobHistoryList').innerHTML = '<div class="add-inv-placeholder">No jobs logged yet — tap ＋ New Job</div>';
         return;
     }
     const sorted = [...jobHistory].sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
@@ -33566,20 +33909,28 @@ function renderJobHistory() {
         const idEsc = String(j.id).replace(/'/g, "\\'");
         const d = new Date(j.completedAt);
         const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric', year: '2-digit' });
+        const keys = (j.keysUsed || []).map(k => `${k.qty}× ${k.pn}`).join(', ');
+        const sub = [j.customer, j.location].filter(Boolean).join(' · ');
+        const net = jobNet(j);
         return `<div class="purchase-item" style="padding:0;overflow:hidden;">
             <div onclick="toggleJobDetail('${idEsc}')" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px;cursor:pointer;">
                 <div style="min-width:0;">
-                    <div style="font-weight:600;font-size:14px;">${escapeJobText(`${j.make} ${j.model} ${j.startYear}-${j.endYear}`)}</div>
-                    <div style="font-size:12px;color:var(--dim);margin-top:2px;">${dateStr}${j.jobType ? ' \u2022 <span style="color:var(--accent);font-weight:600;">' + escapeJobText(jobTypeShort(j.jobType)) + '</span>' : ''}</div>
+                    <div style="font-weight:600;font-size:14px;">${escapeJobText(jobVehicleTitle(j))}</div>
+                    <div style="font-size:12px;color:var(--dim);margin-top:2px;">${dateStr}${j.jobType ? ' \u2022 <span style="color:var(--accent);font-weight:600;">' + escapeJobText(jobTypeShort(j.jobType)) + '</span>' : ''}${sub ? ' \u2022 ' + escapeJobText(sub) : ''}</div>
+                    <div style="font-size:12px;color:var(--dim);margin-top:2px;">${keys ? '🔑 ' + escapeJobText(keys) : j.customerKeys ? '🤝 Customer\'s key' : 'No keys used'}</div>
                 </div>
                 <div style="flex-shrink:0;display:flex;align-items:center;gap:8px;">
-                    ${j.charge > 0 ? '<span style="color:var(--success);font-weight:700;font-size:13px;">$' + j.charge.toFixed(2) + '</span>' : ''}
+                    <div style="text-align:right;">
+                        ${j.charge > 0 ? '<div style="color:var(--success);font-weight:700;font-size:13px;">' + fmtMoney(j.charge) + '</div>' : ''}
+                        ${j.charge > 0 || net ? '<div style="font-size:11px;color:' + (net >= 0 ? 'var(--dim)' : '#ff4444') + ';">net ' + fmtMoney(net) + '</div>' : ''}
+                    </div>
                     <span id="jobChev_${escapeJobText(String(j.id))}" style="color:var(--dim);font-size:12px;">\u25BC</span>
                 </div>
             </div>
             <div id="jobDetail_${escapeJobText(String(j.id))}" style="display:none;padding:0 12px 12px;">${renderJobRecordCard(j, null)}</div>
         </div>`;
     }).join('');
+    filterJobHistory();
 }
 
 function toggleJobDetail(jobId) {
@@ -33597,6 +33948,1074 @@ function filterJobHistory() {
     items.forEach(item => {
         item.style.display = (!search || item.textContent.toLowerCase().includes(search)) ? '' : 'none';
     });
+}
+
+// ===================== HOME SCREEN =====================
+// Seven tiles everything funnels from. The home screen sits over the key
+// list and under every panel, so a panel opened from a tile closes back onto
+// it; only the Keys tile takes it away, and the Home button brings it back.
+function renderHome() {
+    const set = (id, t) => { const el = document.getElementById(id); if (el) el.textContent = t; };
+    const units = Object.values(stockData).reduce((n, q) => n + (q > 0 ? q : 0), 0);
+    const active = Object.keys(activeJobs).length;
+    const ver = (document.querySelector('.header h1 small') || {}).textContent || '';
+    set('homeSub', ver);
+    set('homeTileKeys', DB.length + ' in the catalog');
+    set('homeTileInventory', units ? units + ' on hand' : 'Count and receive');
+    set('homeTileJobs', active ? active + ' in progress' : jobHistory.length ? jobHistory.length + ' logged' : 'Log a job');
+}
+
+function showHome() {
+    renderHome();
+    document.getElementById('homePanel').classList.add('on');
+}
+
+function homeOpen(what) {
+    if (what === 'keys') { document.getElementById('homePanel').classList.remove('on'); window.scrollTo(0, 0); }
+    else if (what === 'jobs') openJobHistory();
+    else if (what === 'inventory') openStockLocationsPanel();
+    else showTab(what);
+}
+
+// ===================== KEY IDENTITY (for picking a key) =====================
+// What a key is, at a glance: aftermarket, Ilco, OEM, OEM refurbished... The
+// key's own brand (a distributor version's name on imported keys), else the
+// brand it was last bought as.
+function keyKindLabel(key, pn) {
+    if (key && key.brand && String(key.brand).trim()) return String(key.brand).trim();
+    const p = purchaseHistory.find(x => String(x.partNumber) === String(pn) && x.brand);
+    return p ? String(p.brand) : '';
+}
+
+function keyLogoLabel(key) {
+    if (key && key.logo && String(key.logo).trim()) return String(key.logo).trim();
+    return key && isNoLogoOption(key.brand) ? 'No logo' : '';
+}
+
+function findDbKey(pn) {
+    return DB.find(k => String(k.pn) === String(pn)) || null;
+}
+
+// Part number, type, logo, key type and FCC ID, then the buttons by name
+function keyIdentityHtml(pn, key) {
+    key = key || findDbKey(pn);
+    const kind = keyKindLabel(key, pn), logo = keyLogoLabel(key);
+    const fcc = key ? getKeyFccIds(key).filter(f => String(f) !== String(pn)) : [];
+    const sub = [key && key.keyType, fcc.join(', ')].filter(Boolean).join(' • ');
+    return `<div style="font-weight:700;font-size:15px;">${escapeJobText(pn)}${discontinuedBadge(pn)}</div>
+        ${kind || logo ? `<div style="margin-top:3px;">${kind ? `<span class="jf-chip" style="background:var(--accent2);color:#000;">${escapeJobText(kind)}</span>` : ''}${logo ? `<span class="jf-chip" style="border:1px solid var(--border);color:var(--text);">🏷 ${escapeJobText(logo)}</span>` : ''}</div>` : ''}
+        ${sub ? `<div style="font-size:11px;color:var(--dim);">${escapeJobText(sub)}</div>` : ''}
+        ${key ? yearKeyButtonsHtml(key.buttons) : ''}`;
+}
+
+// What one of this key costs: the latest purchase with a price, else the
+// vendor price on file; 0 when neither is known
+function getKeyUnitCost(pn) {
+    let latest = null;
+    purchaseHistory.forEach(p => {
+        if (String(p.partNumber) === String(pn) && p.priceEach > 0 && (!latest || String(p.date || '') > String(latest.date || ''))) latest = p;
+    });
+    if (latest) return Number(latest.priceEach) || 0;
+    const pp = getKeyPricePoint(pn);
+    const n = pp && isPriceLike(pp.price) ? parseFloat(String(pp.price).replace(/^\$/, '')) : NaN;
+    return isNaN(n) ? 0 : n;
+}
+
+function localDateStr(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function fmtMoney(n) {
+    const v = Number(n) || 0;
+    return (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(2);
+}
+
+// ===================== JOBS PAGE: LOG A JOB =====================
+// A job logged after the fact from the Jobs page: date, year/make/model, the
+// keys and test keys used (taken off stock), whether the customer brought
+// keys, the charge and the net. Saved to jobHistory like a job completed from
+// a vehicle page; `year` marks a record made here.
+let jobForm = null;        // { keys: {pn: qty}, extraPns: [], testQty: {id: qty}, extraTest: [], testRows: [], free: bool }
+let jobFormVehicles = [];  // getUniqueVehicles() as of opening the form
+
+function jobVehicleTitle(job) {
+    return job.year ? `${job.year} ${job.make} ${job.model}` : `${job.make} ${job.model} ${job.startYear}-${job.endYear}`;
+}
+
+// Parts cost of a job: what was saved with it, else today's cost of its keys
+function jobPartsCost(job) {
+    if (typeof job.partsCost === 'number') return job.partsCost;
+    let c = 0;
+    (job.keysUsed || []).forEach(k => { c += (k.qty || 0) * (typeof k.cost === 'number' ? k.cost : getKeyUnitCost(k.pn)); });
+    if (job.testKeysUsed > 0 && job.testKeyPn) c += job.testKeysUsed * getKeyUnitCost(job.testKeyPn);
+    return Math.round(c * 100) / 100;
+}
+
+function jobNet(job) {
+    return Math.round(((job.charge || 0) - jobPartsCost(job) - (job.otherCost || 0)) * 100) / 100;
+}
+
+function openJobForm(prefill) {
+    prefill = prefill || {};
+    jobForm = { keys: {}, extraPns: [], testQty: {}, extraTest: [], testRows: [], free: false };
+    jobFormVehicles = getUniqueVehicles();
+    const el = id => document.getElementById(id);
+    el('jobFormDate').value = localDateStr();
+    ['jobFormYearText', 'jobFormMakeText', 'jobFormModelText', 'jobFormCharge', 'jobFormOtherCost', 'jobFormCustomer',
+        'jobFormLocation', 'jobFormNotes', 'jobFormKeySearch'].forEach(id => { el(id).value = ''; });
+    el('jobFormCustomerKeys').checked = false;
+    el('jobFormKeySearchResults').innerHTML = '';
+    el('jobFormType').innerHTML = '<option value="">—</option>' + JOB_TYPES.map(t => `<option value="${escapeJobText(t)}">${escapeJobText(t)}</option>`).join('');
+    el('jobFormVehiclePick').style.display = '';
+    el('jobFormVehicleType').style.display = 'none';
+    el('jobFormVehicleToggle').textContent = 'Vehicle not in the list? Type it';
+    ['jobFormYear', 'jobFormMake', 'jobFormModel'].forEach(id => { el(id).innerHTML = ''; });
+    fillJobFormVehicleSelects(prefill.year || '', prefill.make || '', prefill.model || '');
+    if (hasStockLocations()) {
+        el('jobFormStockFrom').innerHTML = stockLocations.locations.map(l => `<option value="${escapeJobText(l.id)}">${escapeJobText(l.name)}</option>`).join('')
+            + '<option value="">Not placed</option>';
+        el('jobFormStockFrom').value = stockLocations.jobLoc || stockLocations.locations[0].id;
+        el('jobFormStockFromRow').style.display = '';
+    } else {
+        el('jobFormStockFrom').innerHTML = '';
+        el('jobFormStockFromRow').style.display = 'none';
+    }
+    renderJobFormKeys();
+    renderJobFormTestKeys();
+    updateJobFormTotals();
+    el('jobFormPanel').classList.add('on');
+    el('jobFormPanel').scrollTop = 0;
+}
+
+function closeJobForm() {
+    document.getElementById('jobFormPanel').classList.remove('on');
+    jobForm = null;
+}
+
+function jobFormVehicle() {
+    const val = id => document.getElementById(id).value;
+    if (jobForm && jobForm.free) {
+        return { year: parseInt(val('jobFormYearText'), 10) || 0, make: val('jobFormMakeText').trim(), model: val('jobFormModelText').trim() };
+    }
+    return { year: parseInt(val('jobFormYear'), 10) || 0, make: val('jobFormMake'), model: val('jobFormModel') };
+}
+
+// Year, make and model each narrow the other two: a year lists only the makes
+// and models with keys for it; a make and model list only their years
+function fillJobFormVehicleSelects(year, make, model) {
+    year = parseInt(year, 10) || 0;
+    const covers = v => !year || entryCoversYear(v, year);
+    const makes = [...new Set(jobFormVehicles.filter(covers).map(v => v.make))].sort((a, b) => a.localeCompare(b));
+    if (make && !makes.includes(make)) make = '';
+    const models = make ? [...new Set(jobFormVehicles.filter(v => v.make === make && covers(v)).map(v => v.model))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) : [];
+    if (model && !models.includes(model)) model = '';
+    const maxYear = new Date().getFullYear() + 1;
+    const scope = jobFormVehicles.filter(v => (!make || v.make === make) && (!model || v.model === model));
+    const years = new Set();
+    if (make && !scope.some(isAllYearsEntry)) {
+        scope.forEach(v => { for (let y = v.startYear; y <= Math.min(v.endYear || v.startYear, maxYear); y++) years.add(y); });
+    }
+    if (!years.size) for (let y = maxYear; y >= 1950; y--) years.add(y);
+    if (year) years.add(year);
+    const opt = (v, sel, label) => `<option value="${escapeJobText(v)}"${String(v) === String(sel) ? ' selected' : ''}>${escapeJobText(label === undefined ? v : label)}</option>`;
+    document.getElementById('jobFormYear').innerHTML = opt('', year || '', 'Year') + [...years].sort((a, b) => b - a).map(y => opt(y, year || '')).join('');
+    document.getElementById('jobFormMake').innerHTML = opt('', make, 'Make') + makes.map(m => opt(m, make)).join('');
+    document.getElementById('jobFormModel').innerHTML = opt('', model, make ? 'Model' : 'Model (pick make)') + models.map(m => opt(m, model)).join('');
+}
+
+function onJobFormVehicleChange() {
+    if (!jobForm) return;
+    if (!jobForm.free) {
+        const v = jobFormVehicle();
+        fillJobFormVehicleSelects(v.year, v.make, v.model);
+    }
+    renderJobFormKeys();
+    renderJobFormTestKeys();
+    updateJobFormTotals();
+}
+
+function toggleJobFormFreeVehicle() {
+    if (!jobForm) return;
+    const v = jobFormVehicle();
+    jobForm.free = !jobForm.free;
+    const el = id => document.getElementById(id);
+    el('jobFormVehiclePick').style.display = jobForm.free ? 'none' : '';
+    el('jobFormVehicleType').style.display = jobForm.free ? '' : 'none';
+    el('jobFormVehicleToggle').textContent = jobForm.free ? 'Pick from the list instead' : 'Vehicle not in the list? Type it';
+    if (jobForm.free) {
+        el('jobFormYearText').value = v.year || '';
+        el('jobFormMakeText').value = v.make;
+        el('jobFormModelText').value = v.model;
+    } else {
+        fillJobFormVehicleSelects(v.year, v.make, v.model);
+    }
+    onJobFormVehicleChange();
+}
+
+// The year ranges of the chosen vehicle that cover the chosen year
+function jobFormRuns() {
+    const v = jobFormVehicle();
+    if (!v.make || !v.model) return [];
+    return jobFormVehicles.filter(r => r.make === v.make && r.model === v.model && (!v.year || entryCoversYear(r, v.year)));
+}
+
+// Keys that fit the chosen vehicle: in stock first, cut keys before remotes
+function jobFormCompatibleKeys() {
+    const keys = new Map();
+    jobFormRuns().forEach(r => r.keys.forEach(k => { if (!keys.has(String(k.pn))) keys.set(String(k.pn), k); }));
+    return [...keys.values()].sort((a, b) =>
+        ((stockData[b.pn] || 0) > 0 ? 1 : 0) - ((stockData[a.pn] || 0) > 0 ? 1 : 0) ||
+        (isRemoteOnlyKey(a) ? 1 : 0) - (isRemoteOnlyKey(b) ? 1 : 0) ||
+        (stockData[b.pn] || 0) - (stockData[a.pn] || 0) ||
+        yearKeyButtonCount(a) - yearKeyButtonCount(b) || String(a.pn).localeCompare(String(b.pn)));
+}
+
+function jobFormStockFrom() {
+    return hasStockLocations() ? (document.getElementById('jobFormStockFrom').value || '') : null;
+}
+
+function jobFormStockLine(pn) {
+    const stock = stockData[pn] || 0;
+    const from = jobFormStockFrom();
+    let at = '';
+    if (from !== null && stock > 0) {
+        const n = getStockQtyAt(pn, from);
+        at = ` <span style="color:${n > 0 ? 'var(--success)' : '#ff9800'};">• ${escapeJobText(stockLocationName(from))} ${n}</span>`;
+    }
+    return `<div style="font-size:11px;margin-top:3px;"><span style="color:${stock > 0 ? 'var(--success)' : '#ff4444'};font-weight:600;">${stock} in stock</span>${at}</div>`;
+}
+
+function jobFormStepper(minus, plus, qty) {
+    return `<div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+            <button class="jf-step" onclick="event.stopPropagation();${minus}">−</button>
+            <span style="min-width:20px;text-align:center;font-weight:700;font-size:16px;color:${qty > 0 ? 'var(--accent)' : 'var(--dim)'};">${qty}</span>
+            <button class="jf-step" onclick="event.stopPropagation();${plus}">+</button>
+        </div>`;
+}
+
+function renderJobFormKeys() {
+    if (!jobForm) return;
+    const v = jobFormVehicle();
+    const compat = jobFormCompatibleKeys();
+    const pns = compat.map(k => String(k.pn));
+    jobForm.extraPns.concat(Object.keys(jobForm.keys)).forEach(pn => { if (!pns.includes(pn)) pns.push(pn); });
+    const hint = document.getElementById('jobFormKeysHint');
+    hint.textContent = v.make && v.model ? `— ${compat.length} fit${compat.length === 1 ? 's' : ''} ${v.year || ''} ${v.make} ${v.model}`.replace(/\s+/g, ' ') : '';
+    const list = document.getElementById('jobFormKeysList');
+    if (!pns.length) {
+        list.innerHTML = `<div style="color:var(--dim);font-size:12px;padding:6px 0 8px;">${v.make && v.model ? 'No keys listed for this vehicle — search below for the one you used' : 'Pick the vehicle to see the keys that fit it'}</div>`;
+        return;
+    }
+    list.innerHTML = pns.map(pn => {
+        const qty = jobForm.keys[pn] || 0;
+        const a = jsArg(pn);
+        return `<div class="jf-card${qty > 0 ? ' sel' : ''}" onclick="selectJobFormKey('${a}')" style="cursor:pointer;">
+                <div style="min-width:0;flex:1;">${keyIdentityHtml(pn)}${jobFormStockLine(pn)}</div>
+                ${jobFormStepper(`adjustJobFormKey('${a}', -1)`, `adjustJobFormKey('${a}', 1)`, qty)}
+            </div>`;
+    }).join('');
+}
+
+// Tapping a key's card picks one of it; − and + change how many
+function selectJobFormKey(pn) {
+    if (jobForm && !jobForm.keys[pn]) adjustJobFormKey(pn, 1);
+}
+
+function adjustJobFormKey(pn, delta) {
+    if (!jobForm) return;
+    const next = Math.max(0, (jobForm.keys[pn] || 0) + delta);
+    if (next) jobForm.keys[pn] = next; else delete jobForm.keys[pn];
+    renderJobFormKeys();
+    updateJobFormTotals();
+}
+
+function renderJobFormKeySearch() {
+    const q = document.getElementById('jobFormKeySearch').value.toLowerCase().trim();
+    const el = document.getElementById('jobFormKeySearchResults');
+    if (q.length < 2) { el.innerHTML = ''; return; }
+    const hits = DB.filter(k => stockLocKeyMatches(k, q))
+        .sort((a, b) => (String(b.pn).toLowerCase() === q) - (String(a.pn).toLowerCase() === q) || (stockData[b.pn] || 0) - (stockData[a.pn] || 0)).slice(0, 8);
+    el.innerHTML = hits.length ? hits.map(k => `<div class="jf-card" onclick="addJobFormExtraKey('${jsArg(k.pn)}')" style="cursor:pointer;margin-top:6px;margin-bottom:0;">
+            <div style="min-width:0;flex:1;">${keyIdentityHtml(String(k.pn), k)}${jobFormStockLine(String(k.pn))}</div>
+            <span style="color:var(--accent);font-size:13px;font-weight:700;flex-shrink:0;">+ Use</span>
+        </div>`).join('') : '<div style="color:var(--dim);font-size:12px;padding:8px 0;">No keys match</div>';
+}
+
+function addJobFormExtraKey(pn) {
+    if (!jobForm) return;
+    pn = String(pn);
+    if (!jobForm.extraPns.includes(pn)) jobForm.extraPns.push(pn);
+    if (!jobForm.keys[pn]) jobForm.keys[pn] = 1;
+    document.getElementById('jobFormKeySearch').value = '';
+    document.getElementById('jobFormKeySearchResults').innerHTML = '';
+    renderJobFormKeys();
+    updateJobFormTotals();
+}
+
+// Test key rows for the form: {keyway, pn, id}. The chosen vehicle's keyways
+// (each linked part number its own row), the fitting keys that are test keys
+// themselves, and any added by hand.
+const jobTestId = (kw, pn) => kw + '\u0001' + (pn || '');
+
+function jobFormBuildTestRows() {
+    const rows = [];
+    const seen = new Set();
+    const add = (kw, pn) => {
+        const id = jobTestId(kw, pn);
+        if (seen.has(id)) return;
+        seen.add(id);
+        rows.push({ keyway: kw, pn: pn || '', id: id });
+    };
+    const addKeyway = raw => {
+        const kw = resolveTestKeyKeyway(raw);
+        const e = testKeyInventory[kw];
+        if (!isLiveTestKeyEntry(e)) return;
+        const linked = getTestKeyLinkedPns(e);
+        if (linked.length) linked.forEach(p => add(kw, p)); else add(kw, '');
+    };
+    jobFormRuns().forEach(r => {
+        getVehicleKeyways(`${r.make}|${r.model}|${r.startYear}|${r.endYear}`).forEach(k => addKeyway(k.keyway));
+        r.keys.forEach(k => {
+            const t = getTestKeyEntryForKey(k);
+            if (t) add(t.keyway, getTestKeyLinkedPns(t.entry).find(p => p.toLowerCase() === String(k.pn).toLowerCase()) || '');
+        });
+    });
+    jobForm.extraTest.concat(Object.keys(jobForm.testQty)).forEach(id => { const [kw, pn] = id.split('\u0001'); add(kw, pn); });
+    return rows;
+}
+
+function renderJobFormTestKeys() {
+    if (!jobForm) return;
+    const rows = jobForm.testRows = jobFormBuildTestRows();
+    const qtyOf = r => r.pn ? (stockData[r.pn] || 0) : ((testKeyInventory[r.keyway] || {}).qty || 0);
+    const from = jobFormStockFrom();
+    document.getElementById('jobFormTestKeysList').innerHTML = rows.length ? rows.map((r, i) => {
+        const qty = jobForm.testQty[r.id] || 0;
+        const stock = qtyOf(r);
+        let at = '';
+        if (r.pn && from !== null && stock > 0) {
+            const n = getStockQtyAt(r.pn, from);
+            at = ` <span style="color:${n > 0 ? 'var(--success)' : '#ff9800'};">• ${escapeJobText(stockLocationName(from))} ${n}</span>`;
+        }
+        return `<div class="jf-card${qty > 0 ? ' sel' : ''}" onclick="selectJobFormTestKey(${i})" style="cursor:pointer;">
+                <div style="min-width:0;flex:1;">
+                    <div style="font-weight:700;font-size:15px;">🗝️ ${escapeJobText(r.pn || r.keyway)}</div>
+                    <div style="font-size:11px;color:var(--dim);">${escapeJobText(r.keyway)} keyway${r.pn ? '' : ' • counted by keyway'}</div>
+                    <div style="font-size:11px;margin-top:3px;"><span style="color:${stock > 0 ? 'var(--success)' : '#ff4444'};font-weight:600;">${stock} in stock</span>${at}</div>
+                </div>
+                ${jobFormStepper(`adjustJobFormTestKey(${i}, -1)`, `adjustJobFormTestKey(${i}, 1)`, qty)}
+            </div>`;
+    }).join('') : `<div style="color:var(--dim);font-size:12px;padding:6px 0 8px;">${jobFormRuns().length ? 'No test keys on file for this vehicle\'s keyway' : 'Pick the vehicle to see its test keys'}</div>`;
+    // Every other test key on file, to add by hand
+    const shown = new Set(rows.map(r => r.id));
+    const others = [];
+    Object.keys(testKeyInventory).filter(kw => isLiveTestKeyEntry(testKeyInventory[kw])).sort((a, b) => a.localeCompare(b)).forEach(kw => {
+        const linked = getTestKeyLinkedPns(testKeyInventory[kw]);
+        (linked.length ? linked : ['']).forEach(p => { if (!shown.has(jobTestId(kw, p))) others.push({ keyway: kw, pn: p, id: jobTestId(kw, p) }); });
+    });
+    const sel = document.getElementById('jobFormTestKeyAdd');
+    sel.innerHTML = '<option value="">+ Another test key...</option>' + others.map(r =>
+        `<option value="${escapeJobText(r.id)}">${escapeJobText(r.pn ? `${r.pn} — ${r.keyway} keyway` : `${r.keyway} keyway`)} (${qtyOf(r)})</option>`).join('');
+    sel.style.display = others.length ? '' : 'none';
+}
+
+function selectJobFormTestKey(i) {
+    const r = jobForm && jobForm.testRows[i];
+    if (r && !jobForm.testQty[r.id]) adjustJobFormTestKey(i, 1);
+}
+
+function adjustJobFormTestKey(i, delta) {
+    const r = jobForm && jobForm.testRows[i];
+    if (!r) return;
+    const next = Math.max(0, (jobForm.testQty[r.id] || 0) + delta);
+    if (next) jobForm.testQty[r.id] = next; else delete jobForm.testQty[r.id];
+    renderJobFormTestKeys();
+    updateJobFormTotals();
+}
+
+function addJobFormTestKey(id) {
+    if (!jobForm || !id) return;
+    if (!jobForm.extraTest.includes(id)) jobForm.extraTest.push(id);
+    if (!jobForm.testQty[id]) jobForm.testQty[id] = 1;
+    renderJobFormTestKeys();
+    updateJobFormTotals();
+}
+
+// { parts, other, charge, net, unpriced: [pn] } for the form as it stands
+function jobFormTotals() {
+    let parts = 0;
+    const unpriced = [];
+    const addCost = (pn, qty) => {
+        const c = getKeyUnitCost(pn);
+        if (!c) unpriced.push(pn);
+        parts += c * qty;
+    };
+    Object.entries(jobForm.keys).forEach(([pn, qty]) => addCost(pn, qty));
+    Object.entries(jobForm.testQty).forEach(([id, qty]) => { const pn = id.split('\u0001')[1]; if (pn) addCost(pn, qty); });
+    const charge = parseFloat(document.getElementById('jobFormCharge').value) || 0;
+    const other = parseFloat(document.getElementById('jobFormOtherCost').value) || 0;
+    parts = Math.round(parts * 100) / 100;
+    return { parts, other, charge, net: Math.round((charge - parts - other) * 100) / 100, unpriced };
+}
+
+function updateJobFormTotals() {
+    if (!jobForm) return;
+    const t = jobFormTotals();
+    document.getElementById('jobFormTotals').innerHTML = `
+        <div><span style="color:var(--dim);">Charged</span><span>${fmtMoney(t.charge)}</span></div>
+        <div><span style="color:var(--dim);">Keys and test keys</span><span>− ${fmtMoney(t.parts)}</span></div>
+        ${t.other ? `<div><span style="color:var(--dim);">Other costs</span><span>− ${fmtMoney(t.other)}</span></div>` : ''}
+        <div style="border-top:1px solid var(--border);margin-top:6px;padding-top:8px;font-size:16px;font-weight:700;"><span>Net gain</span><span style="color:${t.net >= 0 ? 'var(--success)' : '#ff4444'};">${fmtMoney(t.net)}</span></div>
+        ${t.unpriced.length ? `<div style="display:block;font-size:11px;color:#ff9800;margin-top:4px;">No cost on file for ${escapeJobText(t.unpriced.join(', '))} — counted as $0</div>` : ''}`;
+}
+
+function saveJobForm() {
+    if (!jobForm) return;
+    const v = jobFormVehicle();
+    if (!v.make || !v.model) { toast('Pick the make and model'); return; }
+    if (!v.year) { toast('Pick the year'); return; }
+    const val = id => document.getElementById(id).value;
+    const dateStr = val('jobFormDate') || localDateStr();
+    const [dy, dm, dd] = dateStr.split('-').map(Number);
+    // Today's jobs keep the time of day; an earlier date sits at noon
+    const when = (dateStr === localDateStr() ? new Date() : new Date(dy, dm - 1, dd, 12)).toISOString();
+    const who = currentUser?.displayName || currentUser?.email || 'Unknown';
+    const t = jobFormTotals();
+    const keysUsed = Object.entries(jobForm.keys).map(([pn, qty]) => {
+        const k = findDbKey(pn);
+        return { pn: pn, qty: qty, fccid: (k && k.fccid) || '', cost: getKeyUnitCost(pn),
+            kind: keyKindLabel(k, pn), logo: keyLogoLabel(k), buttons: (k && k.buttons) || '' };
+    });
+    const testKeys = Object.entries(jobForm.testQty).map(([id, qty]) => {
+        const [kw, pn] = id.split('\u0001');
+        return { keyway: kw, pn: pn || '', qty: qty };
+    });
+    const record = {
+        id: Date.now() + '_' + Math.random().toString(36).substr(2, 4),
+        vehicleKey: `${v.make}|${v.model}|${v.year}|${v.year}`,
+        make: v.make, model: v.model, year: v.year, startYear: v.year, endYear: v.year,
+        jobType: val('jobFormType') || '',
+        label: '', cables: '',
+        startedAt: when, completedAt: when, durationMin: 0,
+        // The first test key in the fields older records use, the whole list in testKeys
+        testKeysUsed: testKeys.reduce((n, x) => n + x.qty, 0),
+        testKeyway: testKeys.length ? testKeys[0].keyway : '',
+        testKeys: testKeys,
+        keysUsed: keysUsed,
+        customerKeys: document.getElementById('jobFormCustomerKeys').checked,
+        charge: t.charge, partsCost: t.parts, otherCost: t.other, net: t.net,
+        customer: val('jobFormCustomer').trim(),
+        location: val('jobFormLocation').trim(),
+        notes: val('jobFormNotes').trim(),
+        startedBy: who, completedBy: who
+    };
+    if (testKeys.length && testKeys[0].pn) record.testKeyPn = testKeys[0].pn;
+
+    const from = jobFormStockFrom();
+    const stockFrom = from === null ? undefined : from;
+    if (stockFrom !== undefined) record.stockFrom = stockLocationName(stockFrom);
+    keysUsed.forEach(k => takeStockFrom(k.pn, k.qty, stockFrom));
+    testKeys.forEach(x => deductTestKeys(x.keyway, x.qty, x.pn, when, who, stockFrom));
+    if (keysUsed.length || testKeys.length) saveStock();
+    if (testKeys.length) saveTestKeyInventory();
+
+    jobHistory.unshift(record);
+    saveJobHistory();
+    closeJobForm();
+    toast(`Job logged — net ${fmtMoney(record.net)}`);
+    if (document.getElementById('jobHistoryPanel').classList.contains('on')) renderJobHistory();
+    renderHome();
+    applyFilters();
+}
+
+// One line per key used on a job: how many, the part number, then what kind
+// of key it was — as saved with the job, else as the key reads today
+function jobKeysUsedHtml(job) {
+    return (job.keysUsed || []).map(k => {
+        const key = findDbKey(k.pn);
+        const kind = k.kind !== undefined ? k.kind : keyKindLabel(key, k.pn);
+        const logo = k.logo !== undefined ? k.logo : keyLogoLabel(key);
+        const buttons = String(k.buttons !== undefined ? k.buttons : (key && key.buttons) || '').split(':')[0].trim();
+        const bits = [kind, buttons, logo].filter(Boolean).map(escapeJobText).join(' · ');
+        return `<div style="font-size:12px;margin-top:4px;"><span style="padding:2px 8px;background:rgba(0,212,255,0.15);border-radius:10px;color:var(--accent);font-weight:600;">${k.qty}× ${escapeJobText(k.pn)}</span>${bits ? ` <span style="color:var(--dim);">${bits}</span>` : ''}</div>`;
+    }).join('');
+}
+
+function jobTestKeysText(job) {
+    if (Array.isArray(job.testKeys) && job.testKeys.length) {
+        return job.testKeys.map(x => `${x.qty}× ${x.pn || x.keyway}${x.pn && x.pn !== x.keyway ? ' (' + x.keyway + ')' : ''}`).join(', ');
+    }
+    if (!(job.testKeysUsed > 0)) return '';
+    return job.testKeysUsed + (job.testKeyPn ? ' × ' + job.testKeyPn : '') + (job.testKeyway && job.testKeyway !== job.testKeyPn ? ' (' + job.testKeyway + ')' : '');
+}
+
+// Jobs this month and all time: how many, charged, net
+function renderJobHistorySummary() {
+    const el = document.getElementById('jobHistorySummary');
+    if (!el) return;
+    if (!jobHistory.length) { el.innerHTML = ''; return; }
+    const month = localDateStr().slice(0, 7);
+    const sum = jobs => ({ n: jobs.length, charge: jobs.reduce((s, j) => s + (j.charge || 0), 0), net: jobs.reduce((s, j) => s + jobNet(j), 0) });
+    const cell = (label, s) => `<div style="flex:1;padding:10px;background:var(--card);border:1px solid var(--border);border-radius:10px;">
+            <div style="font-size:11px;color:var(--dim);text-transform:uppercase;">${label}</div>
+            <div style="font-size:15px;font-weight:700;margin-top:2px;">${s.n} job${s.n === 1 ? '' : 's'} · ${fmtMoney(s.charge)}</div>
+            <div style="font-size:12px;color:var(--success);">Net ${fmtMoney(s.net)}</div>
+        </div>`;
+    el.innerHTML = cell('This month', sum(jobHistory.filter(j => localDateStr(new Date(j.completedAt)).slice(0, 7) === month))) + cell('All time', sum(jobHistory));
+}
+
+// ===================== INVENTORY: COUNTING =====================
+// A count walks one location: every key there in part-number order, a check
+// mark as each is counted, and the checked ones can be hidden. The marks are
+// kept on this device until the count is finished or reset.
+let invCountMode = false;
+let invHideCounted = false;
+let invCounted = {};
+try { invCounted = JSON.parse(localStorage.getItem('ls_invCounted') || '{}') || {}; } catch (e) { invCounted = {}; }
+
+function saveInvCounted() {
+    try { localStorage.setItem('ls_invCounted', JSON.stringify(invCounted)); } catch (e) {}
+}
+
+function invView() {
+    return hasStockLocations() ? stockLocView : '*';
+}
+
+function invQtyAt(pn, view) {
+    return view === '*' ? (stockData[pn] || 0) : getStockQtyAt(pn, view);
+}
+
+function toggleInvCountMode(on) {
+    invCountMode = on;
+    if (!on) invHideCounted = false;
+    renderStockLocations();
+}
+
+function resetInvCount() {
+    const view = invView();
+    if (!confirm('Clear the check marks for this count? Stock counts are not changed.')) return;
+    Object.keys(invCounted).forEach(k => { if (k.startsWith(view + '|')) delete invCounted[k]; });
+    saveInvCounted();
+    renderStockLocations();
+}
+
+function toggleInvCounted(pn) {
+    const k = invView() + '|' + pn;
+    if (invCounted[k]) delete invCounted[k]; else invCounted[k] = true;
+    saveInvCounted();
+    renderStockLocations();
+}
+
+function renderInvCountBar() {
+    const el = document.getElementById('invCountBar');
+    if (!el) return;
+    const btn = 'padding:8px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;cursor:pointer;';
+    if (!invCountMode) {
+        el.innerHTML = `<button onclick="toggleInvCountMode(true)" style="${btn}width:100%;color:var(--accent);border-color:var(--accent);font-weight:600;">☑ Count ${hasStockLocations() && stockLocView !== '*' ? escapeJobText(stockLocationName(stockLocView)) : 'stock'}</button>`;
+        return;
+    }
+    const view = invView();
+    const pns = Object.keys(stockData).filter(pn => invQtyAt(pn, view) > 0 || invCounted[view + '|' + pn]);
+    const done = pns.filter(pn => invCounted[view + '|' + pn]).length;
+    const pct = pns.length ? Math.round(done / pns.length * 100) : 0;
+    el.innerHTML = `<div style="padding:10px;background:var(--card);border:1px solid var(--accent);border-radius:10px;">
+            <div style="display:flex;justify-content:space-between;font-size:13px;font-weight:700;"><span>Counting ${escapeJobText(view === '*' ? 'all stock' : stockLocationName(view))}</span><span>${done} of ${pns.length}</span></div>
+            <div style="height:6px;background:var(--bg);border-radius:3px;margin:8px 0;overflow:hidden;"><div style="height:100%;width:${pct}%;background:var(--success);"></div></div>
+            <div style="font-size:11px;color:var(--dim);margin-bottom:8px;">Tap a number to type the count, ✓ when it's right.</div>
+            <div style="display:flex;gap:6px;">
+                <button onclick="invHideCounted=!invHideCounted;renderStockLocations()" style="${btn}flex:1;">${invHideCounted ? 'Show checked' : 'Hide checked'}</button>
+                <button onclick="resetInvCount()" style="${btn}flex:1;">Reset</button>
+                <button onclick="toggleInvCountMode(false)" style="${btn}flex:1;color:var(--accent);border-color:var(--accent);">Done</button>
+            </div>
+        </div>`;
+}
+
+// −/+ on an inventory row: at the location shown, or the total when all
+// stock is shown (new stock then goes to the new-stock location)
+function invAdjust(pn, view, delta) {
+    if (view !== '*') { adjustStockAtLoc(pn, view, delta); return; }
+    if (delta > 0) addStockAt(pn, delta);
+    else if ((stockData[pn] || 0) > 0) takeStockFrom(pn, -delta);
+    else return;
+    saveStock();
+    refreshStockViews(pn);
+}
+
+// Type the count for a row; during a count that also checks it off
+function invSetCount(pn, view) {
+    const cur = invQtyAt(pn, view);
+    const val = prompt(`How many ${pn}${view === '*' ? '' : ' in ' + stockLocationName(view)}?`, cur);
+    if (val === null) return;
+    const n = parseInt(val, 10);
+    if (isNaN(n) || n < 0) { toast('Enter a number'); return; }
+    const loc = view === '*' ? undefined : view;
+    if (n > cur) addStockAt(pn, n - cur, loc);
+    else if (n < cur) takeStockFrom(pn, cur - n, loc);
+    if (invCountMode) { invCounted[view + '|' + pn] = true; saveInvCounted(); }
+    saveStock();
+    refreshStockViews(pn);
+}
+
+// One tap moves one key to another location (van <-> garage)
+function invMoveOne(pn, fromId, toId) {
+    if (!moveStockBetween(pn, 1, fromId, toId)) return;
+    toast(`1 × ${pn} → ${stockLocationName(toId)}`);
+    refreshStockViews(pn);
+}
+
+// ===================== RECEIVE A DELIVERY =====================
+// A photo of a packing slip or invoice (read on the device) or its pasted
+// text: every line is checked for a part number or distributor SKU the app
+// knows, with the quantity and price beside it. The result is a list to
+// review before anything is added to stock.
+let delivery = null;  // { items: [{pn, qty, price}], unmatched: [string] }
+
+function openDeliveryPanel() {
+    delivery = { items: [], unmatched: [] };
+    const el = id => document.getElementById(id);
+    el('deliveryVendor').innerHTML = '<option value="">Select vendor...</option>' +
+        getAllVendors().map(v => v.name).sort().map(n => `<option value="${escapeJobText(n)}">${escapeJobText(n)}</option>`).join('');
+    el('deliveryDate').value = localDateStr();
+    el('deliveryInvoice').value = '';
+    el('deliveryText').value = '';
+    el('deliveryTextBox').style.display = 'none';
+    el('deliverySearch').value = '';
+    el('deliverySearchResults').innerHTML = '';
+    el('deliveryStatus').textContent = '';
+    if (hasStockLocations()) {
+        el('deliveryLoc').innerHTML = stockLocations.locations.map(l => `<option value="${escapeJobText(l.id)}">${escapeJobText(l.name)}</option>`).join('')
+            + '<option value="">Not placed</option>';
+        el('deliveryLoc').value = stockLocations.newLoc;
+        el('deliveryLocBox').style.display = '';
+    } else {
+        el('deliveryLoc').innerHTML = '';
+        el('deliveryLocBox').style.display = 'none';
+    }
+    renderDelivery();
+    el('deliveryPanel').classList.add('on');
+    el('deliveryPanel').scrollTop = 0;
+}
+
+function closeDeliveryPanel() {
+    if (delivery && delivery.items.length && !confirm('Leave without adding these keys to stock?')) return;
+    document.getElementById('deliveryPanel').classList.remove('on');
+    delivery = null;
+}
+
+function toggleDeliveryText() {
+    const box = document.getElementById('deliveryTextBox');
+    box.style.display = box.style.display === 'none' ? '' : 'none';
+}
+
+function setDeliveryStatus(text, color) {
+    const el = document.getElementById('deliveryStatus');
+    el.textContent = text;
+    el.style.color = color || 'var(--dim)';
+}
+
+// Every code a slip might name a key by -> its part number. A key's own part
+// number wins over another key's SKU, cross-reference or OEM number.
+function deliveryPnIndex() {
+    const idx = new Map();
+    const put = (code, pn) => { const k = importPnKey(code); if (k.length >= 2 && !idx.has(k)) idx.set(k, String(pn)); };
+    DB.forEach(k => put(k.pn, k.pn));
+    DB.forEach(k => (k.mergedPNs || []).forEach(p => put(p, k.pn)));
+    Object.keys(vendorPrices).forEach(pn => {
+        if (!findDbKey(pn)) return;
+        Object.values(vendorPrices[pn] || {}).forEach(e => {
+            if (!e) return;
+            if (e.sku) put(e.sku, pn);
+            (Array.isArray(e.variants) ? e.variants : []).forEach(v => { if (v && v.vendorSku) put(v.vendorSku, pn); });
+        });
+    });
+    DB.forEach(k => {
+        (Array.isArray(k.altParts) ? k.altParts : []).forEach(a => { if (a && a.pn) put(a.pn, k.pn); });
+        if (k.ilco) put(k.ilco, k.pn);
+    });
+    return idx;
+}
+
+const DELIVERY_PRICE_RE = /\$?\s?(\d{1,4}(?:,\d{3})*\.\d{2})(?!\d)/g;
+
+// { items: [{pn, qty, price}], unmatched: [line], invoice, vendor }
+function parseDeliveryText(text) {
+    const idx = deliveryPnIndex();
+    const items = [];
+    const unmatched = [];
+    const isYear = n => n >= 1950 && n <= 2035;
+    String(text || '').split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(l => l.length >= 2).forEach(line => {
+        const prices = [];
+        const bare = line.replace(DELIVERY_PRICE_RE, (m, p) => { prices.push(parseFloat(p.replace(/,/g, ''))); return ' '; });
+        const tokens = bare.split(/[\s,;|]+/).map(t => t.replace(/^[^A-Za-z0-9#]+|[^A-Za-z0-9]+$/g, '')).filter(Boolean);
+        // The part number: a known code, letters-and-digits codes before bare numbers
+        let hit = null;
+        tokens.forEach((t, i) => {
+            const k = importPnKey(t);
+            if (!idx.has(k)) return;
+            const numeric = /^\d+$/.test(k);
+            if (numeric && (k.length < 4 || (isYear(+k) && i > 0))) return;
+            if (!numeric && k.length < 3 && !/\d/.test(k)) return;
+            const rank = (numeric ? 10 : 0) + (idx.get(k) === t ? 0 : 1);
+            if (!hit || rank < hit.rank) hit = { pn: idx.get(k), i: i, rank: rank };
+        });
+        if (!hit) {
+            // A line that reads like an item but names nothing the app knows
+            const total = /\b(sub\s*total|total|tax|shipping|freight|balance|amount|payment|discount|phone|fax|page)\b/i.test(line);
+            const code = tokens.some(t => /[A-Za-z]/.test(t) && /\d/.test(t) && t.length >= 4);
+            if (!total && code && (prices.length || tokens.some(t => /^\d{1,3}$/.test(t))) && unmatched.length < 30) unmatched.push(line);
+            return;
+        }
+        // The quantity: said outright, else the number before the price, else
+        // one that starts or ends the line. Never a button count or a year.
+        const rest = tokens.filter((t, i) => i !== hit.i);
+        const restText = rest.join(' ');
+        let qty = 0;
+        const said = /\b(?:qty|quantity|shipped|ordered)\.?\s*:?\s*(\d{1,3})\b/i.exec(restText) || /\b(\d{1,3})\s*(?:x|ea|each|pcs?|pc)\b/i.exec(restText) || /\bx\s*(\d{1,3})\b/i.exec(restText);
+        if (said) qty = parseInt(said[1], 10);
+        if (!qty) {
+            const ints = rest.map((t, i) => ({ t, i })).filter(o => /^\d{1,3}$/.test(o.t) && +o.t > 0 && !/^(button|buttons|btn|b)$/i.test(rest[o.i + 1] || ''));
+            const pick = ints.find(o => o.i === rest.length - 1) || ints.find(o => o.i === 0) || ints[ints.length - 1];
+            if (pick) qty = parseInt(pick.t, 10);
+        }
+        if (!qty) qty = 1;
+        // The unit price: the one that times the quantity gives another, else the smallest
+        let price = 0;
+        if (prices.length) {
+            const unit = prices.find(p => prices.some(o => o !== p && Math.abs(o - p * qty) < 0.011));
+            price = unit !== undefined ? unit : Math.min(...prices);
+        }
+        const prev = items.find(x => x.pn === hit.pn);
+        if (prev) { prev.qty += qty; if (!prev.price) prev.price = price; }
+        else items.push({ pn: hit.pn, qty: qty, price: price });
+    });
+    const inv = /\b(?:invoice|order|packing slip|po)\s*(?:no\.?|number|num|#)?\s*[:#]?\s*((?=[A-Z0-9-]*\d)[A-Z0-9][A-Z0-9-]{3,})\b/i.exec(text || '');
+    const flat = importPnKey(text);
+    const vendor = getAllVendors().map(v => v.name).find(n => importPnKey(n).length >= 4 && flat.includes(importPnKey(n))) || '';
+    return { items, unmatched, invoice: inv && /\d/.test(inv[1]) ? inv[1] : '', vendor };
+}
+
+function readDeliveryText() {
+    if (!delivery) return;
+    const text = document.getElementById('deliveryText').value;
+    if (!text.trim()) { toast('Nothing to read yet'); return; }
+    const r = parseDeliveryText(text);
+    r.items.forEach(it => {
+        const prev = delivery.items.find(x => x.pn === it.pn);
+        if (prev) { prev.qty = it.qty; if (it.price) prev.price = it.price; }
+        else delivery.items.push(it);
+    });
+    delivery.unmatched = r.unmatched;
+    const el = id => document.getElementById(id);
+    if (r.invoice && !el('deliveryInvoice').value) el('deliveryInvoice').value = r.invoice;
+    if (r.vendor && !el('deliveryVendor').value) el('deliveryVendor').value = r.vendor;
+    setDeliveryStatus(r.items.length
+        ? `Found ${r.items.length} key${r.items.length === 1 ? '' : 's'}. Check each quantity and price before adding.`
+        : 'No part numbers the app knows in that text. Add the keys below, or fix the text and try again.', r.items.length ? 'var(--success)' : '#ff9800');
+    renderDelivery();
+}
+
+// The text reader (Tesseract.js) is fetched the first time a photo is read,
+// so it needs a connection that once; pasted text needs none.
+const DELIVERY_OCR_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+let deliveryOcrLoading = null;
+
+function loadDeliveryOcr() {
+    if (window.Tesseract) return Promise.resolve();
+    if (!deliveryOcrLoading) {
+        deliveryOcrLoading = new Promise((resolve, reject) => {
+            const s = document.createElement('script');
+            s.src = DELIVERY_OCR_SRC;
+            s.onload = resolve;
+            s.onerror = () => { deliveryOcrLoading = null; s.remove(); reject(new Error('offline')); };
+            document.head.appendChild(s);
+        });
+    }
+    return deliveryOcrLoading;
+}
+
+// A phone photo is far bigger than reading needs: shrink the long side to
+// 2200px so it reads in seconds rather than a minute
+async function shrinkDeliveryImage(file) {
+    try {
+        const bmp = await createImageBitmap(file);
+        const scale = Math.min(1, 2200 / Math.max(bmp.width, bmp.height));
+        if (scale === 1) return file;
+        const c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * scale);
+        c.height = Math.round(bmp.height * scale);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        return await new Promise(res => c.toBlob(b => res(b || file), 'image/jpeg', 0.92));
+    } catch (e) {
+        return file;
+    }
+}
+
+async function onDeliveryImage(event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (!file || !delivery) return;
+    try {
+        setDeliveryStatus('Getting the text reader ready…');
+        await loadDeliveryOcr();
+        const image = await shrinkDeliveryImage(file);
+        const worker = await Tesseract.createWorker('eng', 1, {
+            logger: m => { if (m.status === 'recognizing text') setDeliveryStatus(`Reading the photo… ${Math.round((m.progress || 0) * 100)}%`); }
+        });
+        const result = await worker.recognize(image);
+        await worker.terminate();
+        if (!delivery) return;
+        document.getElementById('deliveryText').value = (result.data && result.data.text) || '';
+        document.getElementById('deliveryTextBox').style.display = '';
+        readDeliveryText();
+    } catch (e) {
+        console.error('Delivery photo read failed:', e);
+        setDeliveryStatus(e && e.message === 'offline'
+            ? 'Reading a photo needs a connection the first time. Paste the text instead, or add the keys below.'
+            : 'Could not read that photo. Try a flatter, sharper shot, paste the text, or add the keys below.', '#ff4444');
+    }
+}
+
+function renderDelivery() {
+    if (!delivery) return;
+    const items = delivery.items;
+    const units = items.reduce((n, it) => n + (it.qty || 0), 0);
+    const total = items.reduce((n, it) => n + (it.qty || 0) * (it.price || 0), 0);
+    document.getElementById('deliveryCount').textContent = items.length ? `— ${units} key${units === 1 ? '' : 's'}${total ? ', ' + fmtMoney(total) : ''}` : '';
+    document.getElementById('deliveryItems').innerHTML = items.length ? items.map((it, i) => `
+        <div class="jf-card" style="display:block;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div style="min-width:0;flex:1;">${keyIdentityHtml(it.pn)}<div style="font-size:11px;color:var(--dim);margin-top:3px;">${stockData[it.pn] || 0} in stock now</div></div>
+                <button onclick="removeDeliveryItem(${i})" style="background:none;border:none;color:var(--dim);font-size:18px;cursor:pointer;padding:0 4px;">✕</button>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;">
+                ${jobFormStepper(`adjustDeliveryQty(${i}, -1)`, `adjustDeliveryQty(${i}, 1)`, it.qty)}
+                <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);">$ each
+                    <input type="number" class="jf-input" value="${it.price ? Number(it.price).toFixed(2) : ''}" min="0" step="0.01" inputmode="decimal" placeholder="0.00" onchange="setDeliveryPrice(${i}, this.value)" style="width:96px;padding:8px;">
+                </div>
+            </div>
+        </div>`).join('') : '<div style="color:var(--dim);font-size:12px;padding:6px 0 8px;">Nothing yet — take a photo of the slip, paste its text, or add keys below</div>';
+    const box = document.getElementById('deliveryUnmatchedBox');
+    box.style.display = delivery.unmatched.length ? '' : 'none';
+    const small = 'padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--accent);font-size:12px;cursor:pointer;';
+    document.getElementById('deliveryUnmatched').innerHTML = delivery.unmatched.map((line, i) => `
+        <div class="jf-card" style="display:block;">
+            <div style="font-size:12px;font-family:monospace;word-break:break-word;">${escapeJobText(line)}</div>
+            <div style="display:flex;gap:6px;margin-top:8px;">
+                <button onclick="findDeliveryUnmatched(${i})" style="${small}">🔍 Find the key</button>
+                <button onclick="newKeyFromDeliveryLine(${i})" style="${small}">➕ New key</button>
+                <button onclick="dropDeliveryUnmatched(${i})" style="${small}color:var(--dim);margin-left:auto;">Not a key</button>
+            </div>
+        </div>`).join('');
+    document.getElementById('deliverySaveBtn').textContent = units ? `Add ${units} key${units === 1 ? '' : 's'} to Stock` : 'Add to Stock';
+}
+
+function adjustDeliveryQty(i, delta) {
+    const it = delivery && delivery.items[i];
+    if (!it) return;
+    it.qty = Math.max(1, (it.qty || 0) + delta);
+    renderDelivery();
+}
+
+function setDeliveryPrice(i, value) {
+    const it = delivery && delivery.items[i];
+    if (it) { it.price = parseFloat(value) || 0; renderDelivery(); }
+}
+
+function removeDeliveryItem(i) {
+    if (!delivery) return;
+    delivery.items.splice(i, 1);
+    renderDelivery();
+}
+
+function addDeliveryItem(pn, qty, price) {
+    if (!delivery) return;
+    pn = String(pn);
+    const prev = delivery.items.find(x => x.pn === pn);
+    if (prev) prev.qty += qty || 1;
+    else delivery.items.push({ pn: pn, qty: qty || 1, price: price || 0 });
+    document.getElementById('deliverySearch').value = '';
+    document.getElementById('deliverySearchResults').innerHTML = '';
+    renderDelivery();
+}
+
+function renderDeliverySearch() {
+    const q = document.getElementById('deliverySearch').value.toLowerCase().trim();
+    const el = document.getElementById('deliverySearchResults');
+    if (q.length < 2) { el.innerHTML = ''; return; }
+    const hits = DB.filter(k => stockLocKeyMatches(k, q) || (k.mergedPNs || []).some(p => String(p).toLowerCase().includes(q)))
+        .sort((a, b) => (String(b.pn).toLowerCase() === q) - (String(a.pn).toLowerCase() === q) || String(a.pn).length - String(b.pn).length).slice(0, 8);
+    el.innerHTML = hits.length ? hits.map(k => `<div class="jf-card" onclick="addDeliveryItem('${jsArg(k.pn)}')" style="cursor:pointer;margin-top:6px;margin-bottom:0;">
+            <div style="min-width:0;flex:1;">${keyIdentityHtml(String(k.pn), k)}</div>
+            <span style="color:var(--accent);font-size:13px;font-weight:700;flex-shrink:0;">+ Add</span>
+        </div>`).join('') : '<div style="color:var(--dim);font-size:12px;padding:8px 0;">No keys match — use "New key" below</div>';
+}
+
+// The most part-number-like word of a slip line
+function deliveryLineCode(line) {
+    const tokens = String(line).split(/[\s,;|]+/).map(t => t.replace(/^[^A-Za-z0-9#]+|[^A-Za-z0-9]+$/g, ''));
+    return tokens.find(t => /[A-Za-z]/.test(t) && /\d/.test(t) && t.length >= 4) || '';
+}
+
+function findDeliveryUnmatched(i) {
+    const line = delivery && delivery.unmatched[i];
+    if (!line) return;
+    const box = document.getElementById('deliverySearch');
+    box.value = deliveryLineCode(line);
+    renderDeliverySearch();
+    box.scrollIntoView({ block: 'center' });
+    box.focus();
+}
+
+function dropDeliveryUnmatched(i) {
+    if (!delivery) return;
+    delivery.unmatched.splice(i, 1);
+    renderDelivery();
+}
+
+let quickKeyFromLine = -1;
+
+function newKeyFromDeliveryLine(i) {
+    const line = delivery && delivery.unmatched[i];
+    if (!line) return;
+    openQuickKeyModal(deliveryLineCode(line), i);
+}
+
+function saveDelivery() {
+    if (!delivery) return;
+    const items = delivery.items.filter(it => it.qty > 0);
+    if (!items.length) { toast('No keys to add yet'); return; }
+    const val = id => document.getElementById(id).value;
+    const vendor = val('deliveryVendor');
+    const date = val('deliveryDate') || localDateStr();
+    const invoice = val('deliveryInvoice').trim();
+    if (invoice && purchaseHistory.some(p => importPnKey(p.invoice) === importPnKey(invoice)) &&
+        !confirm(`Invoice ${invoice} is already in your purchase history. Add these keys anyway?`)) return;
+    const dead = items.filter(it => isDiscontinued(it.pn)).map(it => it.pn);
+    if (dead.length && !confirm(`Discontinued: ${dead.join(', ')}. Add to stock anyway?`)) return;
+    const loc = hasStockLocations() ? (val('deliveryLoc') || '') : undefined;
+    let units = 0;
+    items.forEach(it => {
+        const key = findDbKey(it.pn);
+        const brand = keyKindLabel(key, it.pn);
+        addStockAt(it.pn, it.qty, loc);
+        units += it.qty;
+        purchaseHistory.unshift({
+            id: Date.now().toString() + '_' + it.pn + '_' + Math.random().toString(36).substr(2, 4),
+            date: date,
+            vendor: vendor || 'Unknown',
+            partNumber: it.pn,
+            quantity: it.qty,
+            priceEach: it.price || 0,
+            total: it.qty * (it.price || 0),
+            invoice: invoice,
+            notes: brand ? '[' + brand + '] ' : '',
+            brand: brand,
+            fccid: key ? key.fccid || '' : '',
+            keyway: key ? key.keyway || '' : '',
+            fid: key ? getKeyPrimaryFid(key) || '' : ''
+        });
+        if (vendor && it.price > 0) {
+            if (!vendorPrices[it.pn]) vendorPrices[it.pn] = {};
+            if (!vendorPrices[it.pn][vendor]) vendorPrices[it.pn][vendor] = { priceA: '', priceB: '', emergency: '', shell: '', oem: '' };
+            const vp = vendorPrices[it.pn][vendor];
+            if (!vp.priceA && !(Array.isArray(vp.variants) && vp.variants.length)) vp.priceA = Number(it.price).toFixed(2);
+        }
+    });
+    saveStock();
+    savePurchaseHistory();
+    if (vendor) saveVendorPrices();
+    delivery = null;
+    document.getElementById('deliveryPanel').classList.remove('on');
+    toast(`Added ${units} key${units === 1 ? '' : 's'} to ${loc === undefined ? 'stock' : stockLocationName(loc)}`);
+    if (document.getElementById('stockLocationsPanel').classList.contains('on')) renderStockLocations();
+    renderHome();
+    applyFilters();
+}
+
+// ---- Quick new key ----
+// A key the app has never seen, made with only what is needed to stock it.
+// "Same key as" copies an existing key's vehicles and specs: the usual case
+// is the same key from another maker or in another condition.
+function openQuickKeyModal(pn, fromLine) {
+    quickKeyFromLine = typeof fromLine === 'number' ? fromLine : -1;
+    const el = id => document.getElementById(id);
+    el('quickKeyPn').value = pn || '';
+    el('quickKeyLike').value = '';
+    el('quickKeyLikeInfo').textContent = '';
+    el('quickKeyBrand').innerHTML = '<option value="">Select...</option>' + getBrandOptions().map(b => `<option value="${escapeJobText(b)}">${escapeJobText(b)}</option>`).join('');
+    el('quickKeyType').value = '';
+    el('quickKeyFcc').value = '';
+    el('quickKeyKeyway').value = '';
+    el('quickKeyLogo').value = '';
+    el('quickKeyOwnFields').style.display = '';
+    if (!el('quickKeyLikeList').children.length || el('quickKeyLikeList').dataset.n !== String(DB.length)) {
+        el('quickKeyLikeList').innerHTML = DB.map(k => `<option value="${escapeJobText(k.pn)}">`).join('');
+        el('quickKeyLikeList').dataset.n = String(DB.length);
+    }
+    el('quickKeyModal').classList.add('on');
+}
+
+function closeQuickKeyModal() {
+    document.getElementById('quickKeyModal').classList.remove('on');
+}
+
+function quickKeyTemplate() {
+    const want = importPnKey(document.getElementById('quickKeyLike').value);
+    return want ? DB.find(k => importPnKey(k.pn) === want) || null : null;
+}
+
+function onQuickKeyLikeChange() {
+    const t = quickKeyTemplate();
+    const typed = document.getElementById('quickKeyLike').value.trim();
+    document.getElementById('quickKeyOwnFields').style.display = t ? 'none' : '';
+    document.getElementById('quickKeyLikeInfo').textContent = t
+        ? [t.keyType, getKeyFccIds(t).join(', '), String(t.buttons || '').split(':')[0], (t.vehicles || []).length + ' vehicle listing(s)'].filter(Boolean).join(' • ')
+        : typed ? 'No key with that part number' : '';
+}
+
+function saveQuickKey() {
+    const val = id => document.getElementById(id).value.trim();
+    const pn = val('quickKeyPn');
+    if (!pn) { toast('Enter the part number'); return; }
+    if (DB.some(k => importPnKey(k.pn) === importPnKey(pn))) { toast(pn + ' is already in the app — add it from the search'); return; }
+    const t = quickKeyTemplate();
+    if (val('quickKeyLike') && !t) { toast('"Same key as" is not a part number in the app'); return; }
+    if (!t && !val('quickKeyType')) { toast('Pick the key type'); return; }
+    const fcc = t ? (t.fccid || '') : val('quickKeyFcc');
+    const newKey = {
+        pn: pn,
+        fccid: fcc || (t ? '' : pn),
+        keyway: t ? (t.keyway || '') : val('quickKeyKeyway'),
+        chip: t ? (t.chip || '') : '',
+        keyType: t ? (t.keyType || '') : val('quickKeyType'),
+        buttons: t ? (t.buttons || '') : '',
+        frequency: t ? (t.frequency || '') : '',
+        battery: t ? (t.battery || '') : '',
+        logo: val('quickKeyLogo'),
+        vehicles: t ? JSON.parse(JSON.stringify(t.vehicles || [])) : [],
+        notes: t ? 'Added from a delivery, same key as ' + t.pn : 'Added from a delivery',
+        isCustom: true,
+        addedDate: new Date().toISOString(),
+        brand: val('quickKeyBrand')
+    };
+    DB.push(newKey);
+    customKeys.push(newKey);
+    saveCustomKeys();
+    document.getElementById('totalCount').textContent = DB.length;
+    closeQuickKeyModal();
+    toast('Created ' + pn);
+    if (delivery) {
+        if (quickKeyFromLine >= 0) {
+            const r = parseDeliveryText(delivery.unmatched[quickKeyFromLine] || '');
+            delivery.unmatched.splice(quickKeyFromLine, 1);
+            const got = r.items.find(x => x.pn === pn);
+            addDeliveryItem(pn, got ? got.qty : 1, got ? got.price : 0);
+        } else {
+            addDeliveryItem(pn, 1, 0);
+        }
+    }
+    applyFilters();
 }
 
 // ===================== TEST KEY INVENTORY =====================

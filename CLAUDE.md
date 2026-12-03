@@ -23,6 +23,18 @@ numbers in the same commit:
 - Global `let` state + global functions with inline `onclick="fn(...)"`;
   UI renders via innerHTML template strings. Panels/modals toggle the `on`
   CSS class; `goHome()` must close any new panel/modal you add.
+- The home screen (`homePanel`, seven tiles) sits over the key list and under
+  every panel; `homeOpen()` routes a tile and `goHome()` returns to it. The old
+  bottom tab bar is still in the DOM but hidden. A panel opened from a tile
+  closes back onto the home screen by itself.
+- Jobs: both the vehicle-page flow (`saveJobComplete()`) and the Jobs page
+  form (`saveJobForm()`, records carry `year`) write `jobHistory`. Money is
+  `charge`, `partsCost`, `otherCost`, `net`; read them through
+  `jobPartsCost()` / `jobNet()`, which also cover older records without them.
+- Inventory is the Stock Locations panel (`stockLocationsPanel`): counting
+  (`invCounted`, this device only) and Receive Delivery, which reads a slip
+  photo with Tesseract.js (fetched from the CDN on first use) or pasted text
+  through `parseDeliveryText()` and always ends in a review list.
 - Persistence: IndexedDB key-value rows via `saveToIndexedDB(key, value)` /
   `loadFromIndexedDB(key)`. Every new data store must be wired in ALL of:
   a `saveX()` fn, `loadLocalData()`, both Firebase sync payloads in
