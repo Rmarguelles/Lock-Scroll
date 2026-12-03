@@ -67,6 +67,7 @@ export function keyRow(key) {
     keyType: key.keyType,
     buttons: key.buttons ? key.buttons.replace(/\s*\(.*$/, '') : null,
     fccIds: key.fccIds,
+    fid: key.fid,
     fids: key.fids,
     keyway: key.keyway,
     stock: key.stock || 0,

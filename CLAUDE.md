@@ -42,6 +42,10 @@ numbers in the same commit:
   data exceeds both the 1 MiB and the 40,000-index-entry caps per document.
   The stores need their own rule (see `tools/firestore.rules`); rules do not
   reach into subcollections by themselves.
+- An FID belongs to an FCC ID (`fidAssignments`), so a key with several FCC
+  IDs can carry several FIDs. `getKeyPrimaryFid(key)` is the one it is filed
+  and listed under (pinned via `key.primaryFidFcc`, else the FID in the key's
+  own type group); `getKeyFids(key)` is all of them.
 - Escape user text with `escapeJobText()` before injecting into innerHTML, and
   escape quotes (`.replace(/'/g, "\\'")`) inside inline onclick args.
 - AI agents (Grok, Claude, ChatGPT) read the data through `agent-bridge/`, an

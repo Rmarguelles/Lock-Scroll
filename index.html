@@ -4606,7 +4606,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v297</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v298</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -5015,6 +5015,20 @@
     </div>
 </div>
 
+<!-- All FIDs of one key (opened from the key page) -->
+<div class="modal" id="keyFidsModal">
+    <div class="modal-content" style="max-height:90vh;overflow-y:auto;">
+        <div class="modal-title" id="keyFidsTitle">FIDs</div>
+        <div id="keyFidsSummary" style="font-size:12px;color:var(--dim);line-height:1.5;margin-bottom:14px;"></div>
+        <div id="keyFidsList"></div>
+        <div style="font-size:11px;color:var(--dim);line-height:1.4;margin-bottom:14px;">This key is listed under its primary FID. On the pages of its other FIDs it shows dimmed, under "Also covers".</div>
+        <div class="modal-btns" style="flex-wrap:wrap;gap:8px;">
+            <button class="modal-btn secondary" id="keyFidsResetBtn" onclick="resetKeyPrimaryFid()">Reset to automatic</button>
+            <button class="modal-btn primary" onclick="closeKeyFidsModal()">Done</button>
+        </div>
+    </div>
+</div>
+
 <!-- Edit FID Modal -->
 <div class="modal" id="editFidModal">
     <div class="modal-content" style="max-height:90vh;overflow-y:auto;">
@@ -5410,7 +5424,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v297</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v298</p>
         </div>
 
         <div class="settings-section">
@@ -5422,7 +5436,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v297<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v298<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -8616,6 +8630,7 @@ function buildAgentSnapshot() {
             brand: k.brand || null,
             logo: k.logo || null,
             fccIds: getKeyFccIds(k),
+            fid: getKeyPrimaryFid(k),
             fids: getKeyFids(k),
             keyType: k.keyType || null,
             chip: k.chip || null,
@@ -14210,35 +14225,74 @@ function getKeyFids(key) {
     return [...fids];
 }
 
-// The key page's FID block. An FID belongs to an FCC ID, not to a key, so
-// each of the key's FCC IDs gets a line: its FID (tap for every part that
-// shares it) and a button to assign or change it. When an FID's group (its
-// first digit) is not this key's type, the line says why. One shared with
-// keys of that group stays for them; this key gets filed by an FCC ID of its
-// own instead. One nothing else holds there can move in one tap. An FID all
-// of whose keys are antique belongs in 9xx and moves there whole.
-function keyFidSectionHtml(key) {
+// Type group (hundreds digit) of a FID number: GM-501 -> 5; null if it has none
+function fidBandDigit(fid) {
+    const num = fid ? parseInt(String(fid).split('-')[1], 10) : NaN;
+    return isNaN(num) ? null : Math.floor(num / 100);
+}
+
+// The one FID a key is filed under. A key lists every FCC ID its board
+// covers, so a proximity key can also carry the FIDs of flip keys; those
+// stay on it as "other FIDs". The primary is the FID pinned for this key
+// (key.primaryFidFcc, the FCC ID it comes from, so renumbering the FID keeps
+// the pin), else the first FID in the key's own type group, else its first.
+function getKeyPrimaryFid(key) {
+    const items = getKeyFccIds(key).map(f => ({ f, fid: lookupFidForFcc(f) })).filter(i => i.fid);
+    if (!items.length) return null;
+    const pin = key.primaryFidFcc ? normalizeFccId(key.primaryFidFcc) : '';
+    const pinned = pin && items.find(i => normalizeFccId(i.f) === pin);
+    if (pinned) return pinned.fid;
+    const want = getFidTypeDigit(key.keyType);
+    const antique = isAntiqueKey(key);
+    const own = items.find(i => { const d = fidBandDigit(i.fid); return d === want || (antique && d === FID_ANTIQUE_DIGIT); });
+    return (own || items[0]).fid;
+}
+
+// True when the key's primary FID was pinned by hand and the pin still holds
+function keyPrimaryFidIsPinned(key) {
+    const pin = key.primaryFidFcc ? normalizeFccId(key.primaryFidFcc) : '';
+    return !!pin && getKeyFccIds(key).some(f => normalizeFccId(f) === pin && lookupFidForFcc(f));
+}
+
+// Pin (fccId) or unpin ('') a key's primary FID. Saved on the key record, so
+// it syncs, exports and follows a part number rename with the key.
+function setKeyPrimaryFidFcc(key, fccId) {
+    const val = fccId || '';
+    key.primaryFidFcc = val;
+    if (key.isCustom) {
+        const ck = customKeys.find(c => String(c.pn) === String(key.pn));
+        if (ck) { ck.primaryFidFcc = val; ck.lastEdited = new Date().toISOString(); }
+        saveCustomKeys();
+    } else {
+        const orig = getOriginalCatalogPn(String(key.pn));
+        const ov = keyInfoOverrides[orig] || {};
+        ov.primaryFidFcc = val;
+        keyInfoOverrides[orig] = ov;
+        saveKeyInfoOverrides();
+    }
+}
+
+// One entry per FCC ID of the key: its FID, the group this key wants it in,
+// and a note when the FID sits in another group. An FID belongs to an FCC ID,
+// not to a key. One shared with keys of that group stays for them; this key
+// gets filed by an FCC ID of its own instead. One nothing else holds there
+// can move in one tap. An FID all of whose keys are antique belongs in 9xx
+// and moves there whole. calm: the note only explains, nothing to fix.
+function keyFidLines(key) {
     const fccs = getKeyFccIds(key);
-    if (!fccs.length) return '';
     const typeWant = getFidTypeDigit(key.keyType);
     const antique = isAntiqueKey(key);
-    const many = fccs.length > 1;
-    const bandOf = fid => { const num = fid ? parseInt(String(fid).split('-')[1], 10) : NaN; return isNaN(num) ? null : Math.floor(num / 100); };
     const items = fccs.map(f => {
         const fid = lookupFidForFcc(f);
         return { f, fid, want: fid && antique && fidKeysAllAntique(fid) ? FID_ANTIQUE_DIGIT : typeWant };
     });
     // Filed in its own group already: other groups' FIDs only need saying why
-    const hasOwn = items.some(i => bandOf(i.fid) === i.want);
+    const hasOwn = items.some(i => fidBandDigit(i.fid) === i.want);
     const unassigned = items.filter(i => !i.fid).map(i => i.f);
-    const lines = items.map(({ f, fid, want }) => {
+    return items.map(({ f, fid, want }) => {
         const arg = jsAttrArg(f);
-        const chip = fid
-            ? `<span onclick="openFidDetail('${jsAttrArg(fid)}')" style="display:inline-block;padding:8px 16px;background:var(--accent);color:var(--bg);border-radius:20px;font-weight:600;font-size:14px;cursor:pointer;">FID: ${escapeJobText(fid)} →</span>`
-            : `<span onclick="openEditFidModal('${arg}')" style="display:inline-block;padding:8px 16px;background:var(--bg);color:var(--dim);border:1px dashed var(--border);border-radius:20px;font-size:13px;cursor:pointer;">No FID</span>`;
-        const btn = `<button onclick="openEditFidModal('${arg}')" style="padding:6px 12px;background:var(--bg);color:var(--accent);border:1px solid var(--accent);border-radius:14px;font-size:12px;cursor:pointer;">${fid ? 'Edit' : 'Assign'}</button>`;
         let note = '', calm = false;
-        const have = bandOf(fid);
+        const have = fidBandDigit(fid);
         if (have !== null && have !== want && FID_BAND_NAMES[have] !== undefined && want === FID_ANTIQUE_DIGIT) {
             note = `In the ${FID_BAND_NAMES[have]} group (${have}xx), but every key on it is from ${FID_ANTIQUE_LAST_YEAR} or older. ` +
                 `<button onclick="moveFidToAntique('${jsAttrArg(fid)}')" style="margin-left:4px;padding:4px 10px;background:var(--accent);color:var(--bg);border:none;border-radius:12px;font-size:11px;font-weight:600;cursor:pointer;">Move to ${FID_ANTIQUE_DIGIT}xx</button>`;
@@ -14249,7 +14303,7 @@ function keyFidSectionHtml(key) {
             const merged = Object.keys(fidMerges || {}).some(src => normalizeFccId(src) === n);
             const why = `In the ${FID_BAND_NAMES[have]} group (${have}xx)` +
                 (holders.length ? `: ${holders.length} ${FID_BAND_NAMES[have]} key${holders.length !== 1 ? 's' : ''} share this FCC ID, so it stays there.` : '.');
-            calm = hasOwn && (holders.length || merged);
+            calm = !!(hasOwn && (holders.length || merged));
             note = holders.length || merged
                 ? why + (hasOwn ? '' : ` This key is ${FID_BAND_NAMES[want]} (${want}xx): ` + (unassigned.length
                     ? `assign ${escapeJobText(unassigned[0])} a ${want}xx FID.`
@@ -14257,14 +14311,142 @@ function keyFidSectionHtml(key) {
                 : `In the ${FID_BAND_NAMES[have]} group (${have}xx), but this key is ${FID_BAND_NAMES[want]}. ` +
                     `<button onclick="moveFidToBand('${arg}', ${want})" style="margin-left:4px;padding:4px 10px;background:var(--accent);color:var(--bg);border:none;border-radius:12px;font-size:11px;font-weight:600;cursor:pointer;">Move to ${want}xx</button>`;
         }
-        return `<div style="display:flex;flex-direction:column;align-items:center;gap:4px;">
-            <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
-                ${chip}${many ? `<span class="mono" style="font-size:11px;color:var(--dim);">${escapeJobText(f)}</span>` : ''}${btn}
-            </div>
-            ${note ? `<div style="font-size:11px;color:${calm ? 'var(--dim)' : '#e0a800'};text-align:center;max-width:420px;line-height:1.4;">${note}</div>` : ''}
-        </div>`;
+        return { f, fid, want, note, calm };
     });
-    return `<div style="margin-bottom:16px;display:flex;flex-direction:column;gap:10px;">${lines.join('')}</div>`;
+}
+
+// The key page's FID block. A key with one FCC ID shows its FID with a button
+// to assign or change it. A key with several shows only its primary FID and
+// a dimmed link to the "All FIDs" window, where the rest are.
+function keyFidSectionHtml(key) {
+    const lines = keyFidLines(key);
+    if (!lines.length) return '';
+    const fidChip = fid => `<span onclick="openFidDetail('${jsAttrArg(fid)}')" style="display:inline-block;padding:8px 16px;background:var(--accent);color:var(--bg);border-radius:20px;font-weight:600;font-size:14px;cursor:pointer;">FID: ${escapeJobText(fid)} →</span>`;
+    const noteHtml = l => l.note ? `<div style="font-size:11px;color:${l.calm ? 'var(--dim)' : '#e0a800'};text-align:center;max-width:420px;line-height:1.4;">${l.note}</div>` : '';
+    if (lines.length === 1) {
+        const l = lines[0], arg = jsAttrArg(l.f);
+        const chip = l.fid ? fidChip(l.fid)
+            : `<span onclick="openEditFidModal('${arg}')" style="display:inline-block;padding:8px 16px;background:var(--bg);color:var(--dim);border:1px dashed var(--border);border-radius:20px;font-size:13px;cursor:pointer;">No FID</span>`;
+        const btn = `<button onclick="openEditFidModal('${arg}')" style="padding:6px 12px;background:var(--bg);color:var(--accent);border:1px solid var(--accent);border-radius:14px;font-size:12px;cursor:pointer;">${l.fid ? 'Edit' : 'Assign'}</button>`;
+        return `<div style="margin-bottom:16px;display:flex;flex-direction:column;align-items:center;gap:4px;">
+            <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">${chip}${btn}</div>
+            ${noteHtml(l)}
+        </div>`;
+    }
+    const idx = DB.indexOf(key);
+    const primary = getKeyPrimaryFid(key);
+    const others = new Set(lines.map(l => l.fid).filter(fid => fid && fid !== primary)).size;
+    const unassigned = lines.filter(l => !l.fid).length;
+    // Something to fix (an FID in the wrong group, an FCC ID with no FID) marks the link
+    const attention = unassigned > 0 || lines.some(l => l.note && !l.calm);
+    const chip = primary ? fidChip(primary)
+        : `<span onclick="openKeyFidsModal(${idx})" style="display:inline-block;padding:8px 16px;background:var(--bg);color:var(--dim);border:1px dashed var(--border);border-radius:20px;font-size:13px;cursor:pointer;">No FID</span>`;
+    const label = others ? `Other FIDs (${others})` : 'FID details';
+    return `<div style="margin-bottom:16px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;">
+        ${chip}
+        <span onclick="openKeyFidsModal(${idx})" style="font-size:12px;color:var(--dim);text-decoration:underline;cursor:pointer;padding:6px 2px;">${label}${attention ? ' <span style="color:#e0a800;">●</span>' : ''}</span>
+    </div>`;
+}
+
+// ===== All FIDs of one key =====
+// Opened from the key page's "Other FIDs" link. One card per FID the key's
+// FCC IDs resolve to, primary first, then the FCC IDs with no FID. From here
+// the primary can be changed or handed back to the automatic choice, and each
+// FCC ID's FID edited.
+let keyFidsModalIdx = null;
+
+function openKeyFidsModal(idx) {
+    keyFidsModalIdx = idx;
+    renderKeyFidsModal();
+    document.getElementById('keyFidsModal').classList.add('on');
+}
+
+function closeKeyFidsModal() {
+    document.getElementById('keyFidsModal').classList.remove('on');
+    keyFidsModalIdx = null;
+}
+
+function renderKeyFidsModal() {
+    const key = DB[keyFidsModalIdx];
+    if (!key) { closeKeyFidsModal(); return; }
+    const lines = keyFidLines(key);
+    const primary = getKeyPrimaryFid(key);
+    const pinned = keyPrimaryFidIsPinned(key);
+    const want = getFidTypeDigit(key.keyType);
+    const groupName = d => FID_BAND_NAMES[d] !== undefined ? `${FID_BAND_NAMES[d]} (${d}xx)` : 'Other';
+
+    document.getElementById('keyFidsTitle').textContent = 'FIDs for ' + key.pn;
+    document.getElementById('keyFidsSummary').innerHTML =
+        `${escapeJobText(key.keyType || 'Unknown type')} — files in the <strong style="color:var(--text);">${groupName(want)}</strong> group.<br>` +
+        (primary
+            ? (pinned ? `Primary <strong style="color:var(--text);">${escapeJobText(primary)}</strong> was chosen by you.`
+                      : `Primary <strong style="color:var(--text);">${escapeJobText(primary)}</strong> was chosen automatically` +
+                        (fidBandDigit(primary) === want ? ': it is in this key\'s own group.' : ': no FID here is in this key\'s own group, so the first one is used.'))
+            : 'None of its FCC IDs has an FID yet.');
+
+    // Group the FCC IDs by FID, primary first, the rest in number order
+    const groups = new Map();
+    lines.filter(l => l.fid).forEach(l => {
+        if (!groups.has(l.fid)) groups.set(l.fid, []);
+        groups.get(l.fid).push(l);
+    });
+    const order = [...groups.keys()].sort((a, b) => (a === primary ? -1 : b === primary ? 1 : naturalSortCompare(a, b)));
+    const smallBtn = 'padding:6px 12px;background:var(--bg);color:var(--accent);border:1px solid var(--accent);border-radius:14px;font-size:12px;cursor:pointer;';
+    const fccRow = l => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;">
+            <span class="mono" style="font-size:12px;color:var(--accent2);word-break:break-all;">${escapeJobText(l.f)}</span>
+            <button onclick="openEditFidModal('${jsAttrArg(l.f)}')" style="${smallBtn}flex-shrink:0;">${l.fid ? 'Edit' : 'Assign'}</button>
+        </div>
+        ${l.note ? `<div style="font-size:11px;color:${l.calm ? 'var(--dim)' : '#e0a800'};line-height:1.4;margin-top:4px;">${l.note}</div>` : ''}`;
+
+    const cards = order.map(fid => {
+        const rows = groups.get(fid);
+        const isPrimary = fid === primary;
+        const d = fidBandDigit(fid);
+        const sharing = DB.filter(k => k !== key && getKeyFids(k).includes(fid)).length;
+        const tag = isPrimary
+            ? `<span style="padding:5px 12px;background:rgba(0,212,255,0.15);color:var(--accent);border:1px solid var(--accent);border-radius:14px;font-size:11px;font-weight:700;flex-shrink:0;">★ PRIMARY</span>`
+            : `<button onclick="setKeyPrimaryFromModal('${jsAttrArg(rows[0].f)}')" style="padding:6px 12px;background:var(--accent);color:var(--bg);border:none;border-radius:14px;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;">Make primary</button>`;
+        return `<div style="padding:12px;background:var(--bg);border:1px solid ${isPrimary ? 'var(--accent)' : 'var(--border)'};border-radius:10px;margin-bottom:10px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+                <span onclick="openFidFromKeyFidsModal('${jsAttrArg(fid)}')" class="mono" style="font-size:17px;font-weight:700;color:var(--accent);cursor:pointer;">${escapeJobText(fid)} →</span>
+                ${tag}
+            </div>
+            <div style="font-size:11px;color:var(--dim);margin-top:4px;">${d !== null ? groupName(d) + ' group' : 'No group'} · ${sharing ? `${sharing} other part${sharing !== 1 ? 's' : ''} on this FID` : 'no other parts on this FID'}</div>
+            ${rows.map(fccRow).join('')}
+        </div>`;
+    }).join('');
+
+    const loose = lines.filter(l => !l.fid);
+    const looseHtml = loose.length ? `<div style="padding:12px;background:var(--bg);border:1px dashed var(--border);border-radius:10px;margin-bottom:10px;">
+            <div style="font-size:13px;font-weight:700;color:var(--dim);">No FID</div>
+            <div style="font-size:11px;color:var(--dim);margin-top:4px;">${loose.length} FCC ID${loose.length !== 1 ? 's' : ''} on this key ${loose.length !== 1 ? 'have' : 'has'} no FID yet.</div>
+            ${loose.map(fccRow).join('')}
+        </div>` : '';
+
+    document.getElementById('keyFidsList').innerHTML = cards + looseHtml;
+    document.getElementById('keyFidsResetBtn').style.display = pinned ? '' : 'none';
+}
+
+function setKeyPrimaryFromModal(fccId) {
+    const key = DB[keyFidsModalIdx];
+    if (!key) return;
+    setKeyPrimaryFidFcc(key, fccId);
+    refreshFidViews();
+    toast('Primary FID is now ' + (getKeyPrimaryFid(key) || 'none'));
+}
+
+function resetKeyPrimaryFid() {
+    const key = DB[keyFidsModalIdx];
+    if (!key) return;
+    setKeyPrimaryFidFcc(key, '');
+    refreshFidViews();
+    toast('Primary FID chosen automatically: ' + (getKeyPrimaryFid(key) || 'none'));
+}
+
+function openFidFromKeyFidsModal(fid) {
+    closeKeyFidsModal();
+    openFidDetail(fid);
 }
 
 // Move an FCC ID's FID to another type group, same prefix, at that group's
@@ -14728,10 +14910,9 @@ function renderKeysByFid(list, keys, prefixHtml = '') {
         const allFccs = getKeyFccIds(key);
         // Map each FCC ID to its FID the way the FID detail page does
         // (lookupFidForFcc) and group by FID, so a group never opens to an
-        // empty page. A key with FCCs in multiple FIDs appears once under
-        // each FID; only a key with no FID at all goes in the "no FID" group.
-        const fidsForKey = new Set(allFccs.map(f => lookupFidForFcc(f)).filter(Boolean));
-        if (fidsForKey.size === 0) fidsForKey.add(null);
+        // empty page. A key with FCCs in multiple FIDs appears once, under
+        // its primary FID; a key with no FID at all goes in the "no FID" group.
+        const fidsForKey = new Set([getKeyPrimaryFid(key)]);
 
         fidsForKey.forEach(fid => {
             const groupKey = fid || '__no_fid__';
@@ -17848,7 +18029,11 @@ function openFidDetail(fid) {
         detailKeys = filteredKeys.filter(k => getKeyFids(k).length === 0);
     }
 
-    const totalStock = detailKeys.reduce((sum, k) => sum + (stockData[k.pn] || 0), 0);
+    // Keys filed here (this is their primary FID) first; keys filed under
+    // another FID that only also cover this one go below, dimmed
+    const filedKeys = fid ? detailKeys.filter(k => getKeyPrimaryFid(k) === fid) : detailKeys;
+    const alsoKeys = detailKeys.filter(k => !filedKeys.includes(k));
+    const totalStock = filedKeys.reduce((sum, k) => sum + (stockData[k.pn] || 0), 0);
     // Only show FCC IDs that actually belong to this FID (a multi-FCC key may have other FCCs in different FIDs)
     const uniqueFccs = [...new Set(detailKeys.flatMap(k =>
         fid ? getKeyFccIds(k).filter(f => fidAssignments[f] === fid) : getKeyFccIds(k)
@@ -17857,7 +18042,7 @@ function openFidDetail(fid) {
 
     document.getElementById('fidDetailBadge').textContent = fid || 'No FID Assigned';
     document.getElementById('fidDetailStats').innerHTML = `
-        <div class="fid-detail-stat"><strong>${detailKeys.length}</strong>Part Number${detailKeys.length !== 1 ? 's' : ''}</div>
+        <div class="fid-detail-stat"><strong>${filedKeys.length}</strong>Part Number${filedKeys.length !== 1 ? 's' : ''}</div>
         <div class="fid-detail-stat"><strong>${totalStock}</strong>In Inventory</div>
         ${uniqueFccs.length > 0 ? `<div class="fid-detail-stat" style="font-family:monospace;font-size:11px;color:var(--accent2);">
             <strong style="font-size:13px;">${uniqueFccs.slice(0, 2).join(', ')}${uniqueFccs.length > 2 ? '…' : ''}</strong>FCC ID${uniqueFccs.length !== 1 ? 's' : ''}
@@ -17871,8 +18056,11 @@ function openFidDetail(fid) {
         </button>
         ${detailKeys.length === 0
             ? '<div style="text-align:center;color:var(--dim);padding:40px;">No parts found for this FID</div>'
-            : detailKeys.map(key => {
+            : [...filedKeys, ...alsoKeys].map((key, i) => {
                 const idx = DB.indexOf(key);
+                const also = i >= filedKeys.length;
+                const alsoHeader = also && i === filedKeys.length
+                    ? `<div style="font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:0.5px;margin:18px 4px 8px;">Also covers ${escapeJobText(fid)} — filed under another FID</div>` : '';
                 const stock = stockData[key.pn] || 0;
                 const stockClass = stock === 0 ? 'stock-out' : stock <= 2 ? 'stock-low' : 'stock-in';
                 const vehicles = (key.vehicles || []).slice(0, 2).map(v =>
@@ -17885,8 +18073,8 @@ function openFidDetail(fid) {
                         return `<span style="${isCurrent ? 'color:var(--accent2);font-weight:600;' : 'color:var(--dim);'}">${f}</span>`;
                       }).join(' &bull; ')
                     : (keyFccs[0] ? `<span style="color:var(--accent2);">${keyFccs[0]}</span>` : '');
-                return `
-                    <div class="fcc-key-item" onclick="openKeyFromFidDetail(${idx})">
+                return `${alsoHeader}
+                    <div class="fcc-key-item" onclick="openKeyFromFidDetail(${idx})"${also ? ' style="opacity:0.55;"' : ''}>
                         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
                             <span style="font-size:18px;font-weight:700;color:var(--accent);font-family:monospace;">${key.pn}</span>
                             <span class="stock-badge ${stockClass}">Stock: ${stock}</span>
@@ -17899,6 +18087,7 @@ function openFidDetail(fid) {
                         </div>
                         ${fccDisplay ? `<div style="font-size:11px;font-family:monospace;">${fccDisplay}</div>` : ''}
                         ${vehicles ? `<div style="font-size:12px;color:var(--dim);margin-top:4px;">${vehicles}</div>` : ''}
+                        ${also ? `<div style="font-size:11px;color:var(--dim);margin-top:4px;">Filed under ${escapeJobText(getKeyPrimaryFid(key) || '')}</div>` : ''}
                     </div>
                 `;
             }).join('')
@@ -18475,11 +18664,15 @@ function renameFccId(oldFcc, newFccRaw) {
         if (!hitPrimary && !hitExtra) return;
         if (hitPrimary) key.fccid = newFcc;
         if (hitExtra) key.fccids = key.fccids.map(f => matches(f) ? newFcc : f);
+        // The pinned primary FID is stored as the FCC ID it comes from
+        const hitPin = !!key.primaryFidFcc && matches(key.primaryFidFcc);
+        if (hitPin) key.primaryFidFcc = newFcc;
         if (key.isCustom) {
             const ck = customKeys.find(c => String(c.pn) === String(key.pn));
             if (ck) {
                 // ck can be the SAME object as the DB entry — already updated above
                 if (ck !== key) {
+                    if (hitPin) ck.primaryFidFcc = newFcc;
                     if (ck.fccid && matches(ck.fccid)) ck.fccid = newFcc;
                     if (Array.isArray(ck.fccids)) ck.fccids = ck.fccids.map(f => matches(f) ? newFcc : f);
                 }
@@ -18490,6 +18683,7 @@ function renameFccId(oldFcc, newFccRaw) {
             const ov = keyInfoOverrides[orig] || {};
             if (hitPrimary) ov.fccid = newFcc;
             if (hitExtra) ov.fccids = key.fccids;
+            if (hitPin) ov.primaryFidFcc = newFcc;
             keyInfoOverrides[orig] = ov;
             overridesDirty = true;
         }
@@ -18700,6 +18894,7 @@ function refreshFidViews() {
     if (currentKeyIdx !== null && document.getElementById('detailPanel').classList.contains('on')) {
         openKey(currentKeyIdx, cameFromFcc, cameFromFid, cameFromFidDetail);
     }
+    if (keyFidsModalIdx !== null && document.getElementById('keyFidsModal').classList.contains('on')) renderKeyFidsModal();
 }
 
 function saveFidEdit() {
@@ -19995,6 +20190,7 @@ function goHome() {
     document.getElementById('mergeKeyModal').classList.remove('on');
     document.getElementById('importVehiclesFromKeyModal').classList.remove('on');
     document.getElementById('fidBulkBandModal').classList.remove('on');
+    closeKeyFidsModal();
     document.getElementById('renameModelModal').classList.remove('on');
     document.getElementById('incompleteVehiclesPanel').classList.remove('on');
     document.getElementById('antiquePanel').classList.remove('on');
