@@ -4606,7 +4606,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v298</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v299</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -5424,7 +5424,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v298</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v299</p>
         </div>
 
         <div class="settings-section">
@@ -5436,7 +5436,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v298<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v299<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -28605,6 +28605,35 @@ function yearKeyPriceTag(pn) {
     return ` <span style="color:var(--success);font-size:13px;font-weight:600;margin-left:6px;" title="${escapeJobText(pp.vendor)}">${formatPriceText(pp.price)}</span>`;
 }
 
+// The Lishi tools for a vehicle's keys: first the tool each key names itself
+// (set on the key, else its keyway's default, as its own page shows), then
+// the tools whose keyway list matches. The tool list knows most keyways by
+// family name ("GM B / GM37"), so matching alone misses e.g. HO01 -> HON66.
+function lishiToolsForKeys(keys, keyways) {
+    const norm = s => String(s || '').toLowerCase().replace(/\s+/g, '');
+    const known = new Map();
+    Object.keys(MASTER_LISHI_TOOLS).concat(Object.keys(lishiInventory || {})).forEach(n => { if (!known.has(norm(n))) known.set(norm(n), n); });
+    const tools = new Map();
+    const add = name => {
+        const n = norm(name);
+        if (!n || tools.has(n)) return;
+        const listed = known.get(n);
+        const inv = listed ? (lishiInventory[listed] || MASTER_LISHI_TOOLS[listed] || {}) : {};
+        tools.set(n, { name: listed || String(name).trim(), inStock: !!inv.inStock });
+    };
+    (keys || []).forEach(k => {
+        const dbKey = DB.find(d => String(d.pn) === String(k.pn)) || k;
+        getKeyLishiTools(dbKey).forEach(t => add(t.tool));
+    });
+    (keyways || []).forEach(keyway => {
+        const kwLc = String(keyway).toLowerCase();
+        Object.entries(MASTER_LISHI_TOOLS).forEach(([toolName, toolData]) => {
+            if (toolData.keyways && toolData.keyways.some(kw => kw.toLowerCase().includes(kwLc) || kwLc.includes(kw.toLowerCase()))) add(toolName);
+        });
+    });
+    return [...tools.values()];
+}
+
 // What a year's keys of one key type have in common, gathered from the
 // production runs covering the year. As on a run's own page, a value set on
 // the run (Edit Data) replaces what its keys say.
@@ -28641,18 +28670,10 @@ function renderVehicleYearSummary(runs, keys, keyType, year) {
     const fids = new Set();
     fccs.forEach(f => { const fid = lookupFidForFcc(f); if (fid) fids.add(fid); });
 
-    // Lishi tools for these keyways, matched as on a production run's page
-    const tools = new Map();
-    keyways.forEach(keyway => {
-        Object.entries(MASTER_LISHI_TOOLS).forEach(([toolName, toolData]) => {
-            if (toolData.keyways && toolData.keyways.some(kw =>
-                kw.toLowerCase().includes(keyway.toLowerCase()) || keyway.toLowerCase().includes(kw.toLowerCase()))) {
-                tools.set(toolName, !!(lishiInventory[toolName] || toolData).inStock);
-            }
-        });
-    });
+    // Lishi tools for these keys and keyways, as on a production run's page
+    const tools = lishiToolsForKeys(keys, [...keyways]);
     const dirText = directions.map(d => d === 'CW' ? '↻ CW' : '↺ CCW').join(' / ');
-    const lishiHtml = [...tools.entries()].map(([name, have]) =>
+    const lishiHtml = tools.map(({ name, inStock: have }) =>
         `<div>${esc(name)} <span style="font-size:11px;font-family:inherit;color:${have ? 'var(--success)' : 'var(--dim)'};">${have ? '✓ have' : 'not owned'}</span></div>`).join('') +
         (dirText ? `<div style="font-size:12px;font-family:inherit;color:var(--text);">Unlock ${dirText}</div>` : '');
 
@@ -29687,24 +29708,9 @@ function openVehicleDetail(vehicleKey) {
     document.getElementById('vehicleDetailTitle').textContent = `${vehicle.make} ${vehicle.model}`;
     document.getElementById('vehicleDetailSubtitle').textContent = `Production run ${yearDisplay}`;
 
-    // Get Lishi tool info for this vehicle's keyways
-    const lishiTools = [];
+    // Lishi tools for this run's keys and keyways
     const keyways = Array.from(vehicle.keyways);
-    keyways.forEach(keyway => {
-        // Check MASTER_LISHI_TOOLS for matching keyway
-        Object.entries(MASTER_LISHI_TOOLS).forEach(([toolName, toolData]) => {
-            if (toolData.keyways && toolData.keyways.some(kw =>
-                kw.toLowerCase().includes(keyway.toLowerCase()) ||
-                keyway.toLowerCase().includes(kw.toLowerCase())
-            )) {
-                const inventoryData = lishiInventory[toolName] || toolData;
-                lishiTools.push({
-                    name: toolName,
-                    inStock: inventoryData.inStock || false
-                });
-            }
-        });
-    });
+    const lishiTools = lishiToolsForKeys(vehicle.keys, keyways);
 
     // Get year grouping from lishiVehicleData
     const groupKey = `${make}|${model}|${startYear}|${endYear}`;
