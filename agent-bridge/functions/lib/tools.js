@@ -89,14 +89,21 @@ function compact(obj) {
 }
 
 // ---- snapshot_info --------------------------------------------------------
-export function snapshotInfo(snap, meta, access) {
+export function snapshotInfo(snap, meta, access, writes = { writeTools: [], waiting: 0 }) {
   const inStock = snap.keys.filter(k => (k.stock || 0) > 0);
+  const open = (snap.orders || []).filter(o => o.status === 'on order' || o.status === 'partial');
   return {
     dataAsOf: meta.builtAt,
     note: 'This is the data as of the last time the Lock & Scroll app synced. Changes made since then on a device that has not synced are not here.',
     app: snap.app,
     owner: snap.owner,
     access: access.canWrite ? 'read + write' : 'read only',
+    // The write tools this link has; none on a read-only link
+    writeTools: writes.writeTools,
+    writesWaiting: access.canWrite ? writes.waiting : undefined,
+    writeNote: access.canWrite
+      ? 'Writes are queued and the app carries them out the next time it is open and signed in, then syncs them to every device. list_writes shows each one.'
+      : 'This link is read only. A Read + write link (Lock & Scroll: Settings, AI Agents) adds the write tools.',
     counts: {
       keys: snap.keys.length,
       customKeys: snap.keys.filter(k => k.source === 'custom').length,
@@ -105,6 +112,7 @@ export function snapshotInfo(snap, meta, access) {
       jobs: (snap.jobs || []).length,
       activeJobs: (snap.activeJobs || []).length,
       purchases: (snap.purchases || []).length,
+      purchasesOnOrder: open.length,
       tools: (snap.tools || []).length,
       testKeyways: (snap.testKeys || []).length
     },
@@ -256,7 +264,7 @@ export function getInventory(snap, { query, includeZero = false, atOrBelow, loca
 }
 
 // ---- list_jobs ------------------------------------------------------------
-export function listJobs(snap, { since, until, make, model, query, limit = 25 }) {
+export function listJobs(snap, { since, until, make, model, query, jobNumber, limit = 25 }) {
   let jobs = snap.jobs || [];
   const from = since ? Date.parse(since) : null;
   const to = until ? Date.parse(until) : null;
@@ -264,9 +272,10 @@ export function listJobs(snap, { since, until, make, model, query, limit = 25 })
   if (to) jobs = jobs.filter(j => Date.parse(j.completedAt) <= to);
   if (make) jobs = jobs.filter(j => makeKey(j.make) === makeKey(make));
   if (model) jobs = jobs.filter(j => norm(j.model).includes(norm(model)));
+  if (jobNumber) jobs = jobs.filter(j => norm(j.jobNumber) && norm(j.jobNumber) === norm(jobNumber));
   if (query) {
     const t = norm(query);
-    jobs = jobs.filter(j => [j.label, j.notes, j.equipment, j.jobType, ...(j.keysUsed || []).map(u => u.pn)].some(x => norm(x).includes(t)));
+    jobs = jobs.filter(j => [j.label, j.notes, j.equipment, j.jobType, j.jobNumber, ...(j.keysUsed || []).map(u => u.pn)].some(x => norm(x).includes(t)));
   }
   const max = Math.max(1, Math.min(Number(limit) || 25, 500));
   return {
@@ -292,11 +301,28 @@ export function listPurchases(snap, { since, until, vendor, invoice, pn, limit =
     rows = rows.filter(p => want.has(pnKey(p.pn)));
   }
   const max = Math.max(1, Math.min(Number(limit) || 50, 1000));
-  return {
+  // Purchases on order (add_purchase), narrowed the same way; received in
+  // full or cancelled ones are left out
+  let orders = (snap.orders || []).filter(o => o.status === 'on order' || o.status === 'partial');
+  if (from) orders = orders.filter(o => Date.parse(o.date) >= from);
+  if (to) orders = orders.filter(o => Date.parse(o.date) <= to);
+  if (vendor) orders = orders.filter(o => norm(o.vendor).includes(norm(vendor)));
+  if (invoice) orders = orders.filter(o => norm(o.invoice) === norm(invoice) || norm(o.id) === norm(invoice));
+  if (pn) {
+    const hit = findKey(snap, pn);
+    const want = new Set([pnKey(pn)].concat(hit ? [pnKey(hit.key.pn)] : []));
+    orders = orders.filter(o => (o.lines || []).some(l => want.has(pnKey(l.pn))));
+  }
+  const out = {
     total: rows.length,
     spent: Math.round(rows.reduce((n, p) => n + (p.total || 0), 0) * 100) / 100,
     purchases: rows.slice(0, max)
   };
+  if (orders.length) out.onOrder = orders.map(o => compact({
+      purchaseId: o.id, date: o.date, vendor: o.vendor, invoice: o.invoice, status: o.status,
+      lines: (o.lines || []).map(l => compact({ pn: l.pn, qty: l.qty, priceEach: l.priceEach, received: l.qtyReceived || 0, stillDue: Math.max(0, l.qty - (l.qtyReceived || 0)) }))
+    }));
+  return out;
 }
 
 // ---- list_tools -----------------------------------------------------------

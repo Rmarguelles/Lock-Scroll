@@ -4683,7 +4683,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v304</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v305</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -5430,7 +5430,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v304</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v305</p>
         </div>
 
         <div class="settings-section">
@@ -5442,7 +5442,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v304<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v305<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -6605,6 +6605,10 @@
         <div class="modal-title">✅ Complete Job</div>
         <div id="jobCompleteInfo" style="font-size:13px;color:var(--dim);margin-bottom:12px;"></div>
         <div class="modal-input-group">
+            <label>Job #</label>
+            <input type="text" class="modal-input" id="jobCompleteNumber" placeholder="YYMMDD-NN, e.g. 261204-01" autocomplete="off">
+        </div>
+        <div class="modal-input-group">
             <label>Job Type</label>
             <select class="modal-input" id="jobTypeSelect"></select>
         </div>
@@ -6651,6 +6655,10 @@
     <div class="modal-content" style="max-height:90vh;overflow-y:auto;">
         <div class="modal-title">&#9998; Edit Job Record</div>
         <div id="jobEditInfo" style="font-size:13px;color:var(--dim);margin-bottom:12px;"></div>
+        <div class="modal-input-group">
+            <label>Job #</label>
+            <input type="text" class="modal-input" id="jobEditNumber" placeholder="YYMMDD-NN, e.g. 261204-01" autocomplete="off">
+        </div>
         <div class="modal-input-group">
             <label>Job Type</label>
             <select class="modal-input" id="jobEditType"></select>
@@ -7576,6 +7584,7 @@
         <select class="add-inv-select" id="historyBrand" onchange="filterPurchaseHistory()" style="flex:1 1 30%;width:auto;min-width:0;"></select>
         <div id="historySummary" style="flex:1 1 100%;font-size:12px;color:var(--dim);"></div>
     </div>
+    <div id="purchaseOrdersList" style="padding:0 16px;"></div>
     <div class="purchase-history-list" id="purchaseHistoryList"></div>
 </div>
 
@@ -8171,8 +8180,16 @@
         <div class="add-inv-title">💼 New Job</div>
     </div>
     <div class="jf-body">
-        <label class="jf-label" style="margin-top:0;">Date</label>
-        <input type="date" class="jf-input" id="jobFormDate">
+        <div class="jf-row">
+            <div style="flex:1;min-width:0;">
+                <label class="jf-label" style="margin-top:0;">Date</label>
+                <input type="date" class="jf-input" id="jobFormDate" onchange="onJobFormDateChange()">
+            </div>
+            <div style="flex:1;min-width:0;">
+                <label class="jf-label" style="margin-top:0;">Job #</label>
+                <input type="text" class="jf-input" id="jobFormNumber" placeholder="261204-01" autocomplete="off" oninput="this.dataset.auto=''">
+            </div>
+        </div>
 
         <label class="jf-label">Vehicle</label>
         <div class="jf-row" id="jobFormVehiclePick">
@@ -8766,6 +8783,9 @@ async function syncNow() {
         const uploaded = await uploadToCloud();
         if (uploaded) {
             await downloadFromCloud();
+            // Writes AI agents queued are carried out on the merged data and
+            // go up in a second upload (see AGENT WRITES)
+            if (await applyAgentWrites()) await uploadToCloud();
             lastSyncTime = new Date();
             localStorage.setItem('lockscroll_last_sync', lastSyncTime.toISOString());
             toast('Sync complete!');
@@ -8780,6 +8800,11 @@ async function syncNow() {
 
     isSyncing = false;
     renderCloudSyncUI();
+    // An agent write came in while this sync ran
+    if (agentSyncAgain) {
+        agentSyncAgain = false;
+        setTimeout(syncNow, 500);
+    }
 }
 
 // ===================== AI AGENT ACCESS =====================
@@ -8798,6 +8823,8 @@ async function syncNow() {
 const AGENT_SNAPSHOT_SCHEMA = 1;
 const AGENT_JOBS_KEPT = 500;
 const AGENT_PURCHASES_KEPT = 1000;
+const AGENT_ORDERS_DAYS = 180;    // received or cancelled orders stay this long
+const AGENT_APPLIED_DAYS = 90;    // longer than the bridge looks back (60 days)
 const AGENT_SERVER_DEFAULT = 'https://us-central1-locknscroll.cloudfunctions.net/agent';
 let agentTokens = null;          // this user's access links; null until loaded
 let agentTokensUid = null;       // whose links agentTokens holds
@@ -8925,7 +8952,7 @@ function buildAgentSnapshot() {
             jobType: j.jobType || null, label: j.label || null, startedAt: j.startedAt, startedBy: j.startedBy || null
         })),
         jobs: (jobHistory || []).slice(0, AGENT_JOBS_KEPT).map(j => agentCompact({
-            id: j.id, completedAt: j.completedAt, make: j.make, model: j.model, startYear: j.startYear, endYear: j.endYear,
+            id: j.id, jobNumber: j.jobNumber || null, completedAt: j.completedAt, make: j.make, model: j.model, startYear: j.startYear, endYear: j.endYear,
             jobType: j.jobType || null, label: j.label || null, year: j.year || null,
             customer: j.customer || null, location: j.location || null, customerKeys: j.customerKeys || null,
             partsCost: jobPartsCost(j) || null, otherCost: j.otherCost || null, net: j.charge > 0 ? jobNet(j) : null,
@@ -8941,8 +8968,21 @@ function buildAgentSnapshot() {
             qty: p.quantity, priceEach: money(p.priceEach), total: money(p.total), invoice: p.invoice || null,
             brand: p.brand || null, notes: p.notes || null
         })),
+        // Purchases on order and the last ones received or cancelled
+        orders: (purchaseOrders || []).filter(o => o.status === 'on order' || o.status === 'partial' ||
+            String(o.updatedAt || o.date || '') >= agentDaysAgo(AGENT_ORDERS_DAYS)).map(o => agentCompact({
+            id: o.id, date: o.date, vendor: o.vendor || null, invoice: o.invoice || null, status: o.status, notes: o.notes || null,
+            lines: (o.lines || []).map(l => agentCompact({ pn: String(l.pn), qty: l.qty, priceEach: money(l.priceEach), qtyReceived: l.qtyReceived || 0 }))
+        })),
+        // The agent writes this data already includes, so the bridge does not
+        // count them a second time on top of it
+        agentApplied: (agentWriteLog || []).filter(e => e.status === 'applied' && String(e.at || '') >= agentDaysAgo(AGENT_APPLIED_DAYS)).map(e => e.id),
         vendors: getAllVendors().map(v => v.name)
     };
+}
+
+function agentDaysAgo(days) {
+    return new Date(Date.now() - days * 86400000).toISOString();
 }
 
 // Save the snapshot for this user's agents. Only when the user has an access
@@ -8965,7 +9005,9 @@ async function publishAgentSnapshot() {
             json: text.slice(i * CLOUD_PART_CHARS, (i + 1) * CLOUD_PART_CHARS)
         });
     }
-    const existing = await col.get();
+    // Only the parts (they carry builtAt): the write requests agents queue
+    // live in the same collection
+    const existing = await col.where('builtAt', '>', '').get();
     existing.forEach(d => {
         const m = /^view(?:__(\d+))?$/.exec(d.id);
         if (m && (m[1] ? parseInt(m[1], 10) : 1) > parts) batch.delete(d.ref);
@@ -8996,6 +9038,7 @@ function loadAgentTokens() {
         agentTokensUid = uid;
         agentTokensLoading = null;
         renderAgentAccessUI();
+        syncAgentWriteListener();
     })();
     return agentTokensLoading;
 }
@@ -9077,6 +9120,7 @@ function renderAgentAccessUI() {
         return;
     }
     if (agentTokensUid && agentTokensUid !== currentUser.uid) {
+        stopAgentWriteListener();
         // Another account signed in: nothing of the last one's carries over.
         agentTokens = null; agentTokensUid = null; agentNewLink = null;
         agentSnapshotSeen = null; agentSnapshotAt = null; agentAccessError = null;
@@ -9125,7 +9169,678 @@ function renderAgentAccessUI() {
         '<details style="margin-top:10px;font-size:11px;color:var(--dim);"><summary style="cursor:pointer;">Server address</summary>' +
             '<input id="agentServerInput" class="modal-input" value="' + escapeJobText(agentServerBase()) + '" style="font-size:11px;font-family:monospace;margin-top:6px;">' +
             '<button onclick="saveAgentServerUrl()" style="margin-top:6px;' + btn + 'background:var(--bg);color:var(--accent);border:1px solid var(--border);">Save</button>' +
-        '</details>';
+        '</details>' +
+        agentActivityHtml();
+}
+
+// ===================== AGENT WRITES =====================
+// What a Read + write agent asks for (use_key, add_job, update_job,
+// add_purchase, receive_purchase) reaches the data through this app, never
+// around it. The bridge cannot write the stores itself: every sync uploads
+// each store whole, so a change put there beside the app would be overwritten
+// by the next device that syncs. So the bridge queues a request,
+// users/<uid>/agent/w_<hash> with status 'queued', and the app carries it out
+// with its own stock, job and purchase code during a sync, after the cloud
+// copy has been merged in; the same sync then uploads it like any other change.
+//
+// Each request is applied once. A device claims it in a transaction
+// ('applying', claimedBy), applies it, records it in agentWriteLog (synced,
+// so every device knows it is done) and marks the request 'applied' with what
+// really changed, or 'rejected' with why. A request is turned down if its
+// access link has been revoked since. While the app is open and signed in
+// with a Read + write link it watches for queued requests, so a write lands
+// within seconds; otherwise it waits for the next time the app opens.
+
+const AGENT_WRITE_LOG_KEPT = 1000;
+let agentWriteUnsub = null;       // stops the listener for queued requests
+let agentWriteUnsubUid = null;
+let agentWritesWaiting = 0;       // queued requests the listener last saw
+let agentSyncAgain = false;       // a request came in during a sync
+let agentApplying = false;
+
+function agentDeviceId() {
+    let id = '';
+    try { id = localStorage.getItem('lockscroll_device_id') || ''; } catch (e) {}
+    if (!id) {
+        id = 'd_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+        try { localStorage.setItem('lockscroll_device_id', id); } catch (e) {}
+    }
+    return id;
+}
+
+// Watch for queued requests while signed in with a Read + write link
+function syncAgentWriteListener() {
+    const want = !!(currentUser && firebaseDb && Array.isArray(agentTokens) &&
+        agentTokensUid === currentUser.uid && agentTokens.some(t => t.canWrite));
+    if (want && agentWriteUnsub && agentWriteUnsubUid === currentUser.uid) return;
+    stopAgentWriteListener();
+    if (!want) return;
+    agentWriteUnsubUid = currentUser.uid;
+    agentWriteUnsub = firebaseDb.collection('users').doc(currentUser.uid).collection('agent')
+        .where('status', '==', 'queued')
+        .onSnapshot(qs => {
+            agentWritesWaiting = qs.size;
+            renderAgentAccessUI();
+            if (qs.size) requestAgentSync();
+        }, e => console.warn('Agent write listener stopped:', e && e.message));
+}
+
+function stopAgentWriteListener() {
+    if (agentWriteUnsub) { try { agentWriteUnsub(); } catch (e) {} }
+    agentWriteUnsub = null;
+    agentWriteUnsubUid = null;
+    agentWritesWaiting = 0;
+}
+
+// A sync carries the requests out; one already running goes again after
+function requestAgentSync() {
+    if (isSyncing) { agentSyncAgain = true; return; }
+    syncNow();
+}
+
+// Another device's log merged in, by id, newest first. True when it grew.
+function mergeAgentWriteLog(remote) {
+    const have = new Set(agentWriteLog.map(e => e.id));
+    let added = false;
+    remote.forEach(e => {
+        if (e && e.id && !have.has(e.id)) { agentWriteLog.push(e); have.add(e.id); added = true; }
+    });
+    if (added) {
+        agentWriteLog.sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')));
+        if (agentWriteLog.length > AGENT_WRITE_LOG_KEPT) agentWriteLog.length = AGENT_WRITE_LOG_KEPT;
+    }
+    return added;
+}
+
+// Carry out the queued requests, oldest first. Called by syncNow() after the
+// cloud copy is merged in. Returns how many were logged (applied or turned
+// down); anything logged needs uploading.
+async function applyAgentWrites() {
+    if (!currentUser || !firebaseDb || agentApplying) return 0;
+    if (agentTokens === null || agentTokensUid !== currentUser.uid) await loadAgentTokens();
+    // Without the list of links a revoked one cannot be told apart: wait
+    if (agentAccessError || !Array.isArray(agentTokens) || !agentTokens.length) return 0;
+    agentApplying = true;
+    const logged = [];
+    try {
+        const col = firebaseDb.collection('users').doc(currentUser.uid).collection('agent');
+        const qs = await col.where('status', 'in', ['queued', 'applying']).get();
+        const reqs = qs.docs.map(d => ({ ref: d.ref, id: d.id, w: d.data() }))
+            .filter(r => r.w && r.w.kind === 'write')
+            .sort((a, b) => String(a.w.createdAt || '').localeCompare(String(b.w.createdAt || '')) || a.id.localeCompare(b.id));
+        const me = agentDeviceId();
+        for (const r of reqs) {
+            // Done here or on a device that has synced since: only the
+            // request's status is behind
+            const done = agentWriteLog.find(e => e.id === r.id);
+            if (done) { await agentSettleRequest(r.ref, done); continue; }
+            if (r.w.status === 'applying' && r.w.claimedBy !== me) continue;   // another device has it
+            if (r.w.status === 'queued' && !(await agentClaimRequest(r.ref, me))) continue;
+            const entry = applyAgentWrite(r.id, r.w);
+            agentWriteLog.unshift(entry);
+            if (agentWriteLog.length > AGENT_WRITE_LOG_KEPT) agentWriteLog.length = AGENT_WRITE_LOG_KEPT;
+            // Kept on this device before the request is marked done
+            await agentPersistStores();
+            await agentSettleRequest(r.ref, entry);
+            logged.push(entry);
+        }
+    } catch (e) {
+        console.warn('Agent writes not applied:', e);
+    }
+    agentApplying = false;
+    if (logged.length) agentRefreshViews(logged);
+    return logged.length;
+}
+
+async function agentClaimRequest(ref, me) {
+    try {
+        return await firebaseDb.runTransaction(async tx => {
+            const d = await tx.get(ref);
+            if (!d.exists || d.data().status !== 'queued') return false;
+            tx.update(ref, { status: 'applying', claimedBy: me, claimedAt: new Date().toISOString() });
+            return true;
+        });
+    } catch (e) {
+        console.warn('Could not claim an agent write:', e && e.message);
+        return false;
+    }
+}
+
+// What the agent reads back with list_writes. If this fails (offline) the
+// request stays 'applying' on this device and is settled from the log later.
+async function agentSettleRequest(ref, entry) {
+    const result = JSON.parse(JSON.stringify({
+        at: entry.at, device: entry.device, error: entry.error, warnings: entry.warnings,
+        stock: entry.stock, testKeys: entry.testKeys, effects: entry.effects, job: entry.job, order: entry.order
+    }));
+    try {
+        await ref.update({ status: entry.status, result: result });
+    } catch (e) {
+        console.warn('Could not mark an agent write done:', e && e.message);
+    }
+}
+
+function agentPersistStores() {
+    return Promise.all([
+        saveToIndexedDB('stock', stockData), saveToIndexedDB('stockLocations', stockLocations),
+        saveToIndexedDB('testKeyInventory', testKeyInventory), saveToIndexedDB('jobHistory', jobHistory),
+        saveToIndexedDB('purchaseHistory', purchaseHistory), saveToIndexedDB('purchaseOrders', purchaseOrders),
+        saveToIndexedDB('vendorPrices', vendorPrices), saveToIndexedDB('agentWriteLog', agentWriteLog)
+    ]).catch(e => console.warn('Agent write not saved on this device:', e));
+}
+
+// The stores a write can change, to put back if it fails halfway. Vendor
+// prices are left out: they are set last, after anything that can fail.
+function agentStoresCopy() {
+    return JSON.parse(JSON.stringify({ stockData, stockLocations, testKeyInventory, jobHistory, purchaseHistory, purchaseOrders }));
+}
+
+function agentStoresRestore(c) {
+    stockData = c.stockData;
+    stockLocations = c.stockLocations;
+    testKeyInventory = c.testKeyInventory;
+    jobHistory = c.jobHistory;
+    purchaseHistory = c.purchaseHistory;
+    purchaseOrders = c.purchaseOrders;
+}
+
+// Before and after of everything a write touches. A count that ends at zero
+// or below is flagged, never refused: there may be stock the app does not
+// know about, so it goes through and says so.
+function agentChanges() {
+    const stock = new Map(), test = new Map();
+    return {
+        stock(r) {
+            const p = stock.get(r.pn);
+            stock.set(r.pn, { pn: r.pn, before: p ? p.before : r.before, after: r.after });
+        },
+        test(r) {
+            const k = r.keyway + '\u0001' + (r.pn || '');
+            const p = test.get(k);
+            test.set(k, { keyway: r.keyway, pn: r.pn || null, before: p ? p.before : r.before, after: r.after });
+        },
+        out(warn) {
+            const rows = (list, label) => list.map(x => {
+                const o = Object.assign({}, x, { change: x.after - x.before });
+                if (o.after < 0) {
+                    o.flag = 'negative';
+                    warn(label(o) + ' went to ' + o.after + ': more were used than the app had on record. Recount it.');
+                } else if (o.after === 0 && o.change < 0) {
+                    o.flag = 'zero';
+                    warn(label(o) + ' is now at 0 (out of stock).');
+                }
+                return o;
+            });
+            const s = rows([...stock.values()], o => o.pn);
+            const t = rows([...test.values()], o => 'Test key ' + (o.pn || o.keyway + ' keyway'));
+            return {
+                stock: s, testKeys: t,
+                effects: {
+                    stock: s.filter(x => x.change).map(x => ({ pn: x.pn, delta: x.change })),
+                    testKeys: t.filter(x => x.change).map(x => ({ keyway: x.keyway, pn: x.pn || '', delta: x.change }))
+                }
+            };
+        }
+    };
+}
+
+// One request carried out; returns its log entry
+function applyAgentWrite(id, w) {
+    const at = new Date().toISOString();
+    const agent = w.agent || 'Agent';
+    const warnings = [];
+    const ch = agentChanges();
+    const ctx = { id: id, at: at, who: agent + ' (agent)', ch: ch, warn: m => warnings.push(m) };
+    const link = (agentTokens || []).find(t => t.id === w.link);
+    let error = null;
+    if (!link || !link.canWrite) {
+        error = 'The access link for ' + agent + ' was revoked (or is read only) before the app applied this, so it was not applied.';
+    } else {
+        const undo = agentStoresCopy();
+        try {
+            const fn = AGENT_APPLIERS[w.tool];
+            error = fn ? fn(w.input || {}, ctx) : 'This app version does not know the write ' + w.tool + '.';
+        } catch (e) {
+            console.error('Agent write failed:', e);
+            error = 'The app could not apply this: ' + (e && e.message || e);
+        }
+        if (error) agentStoresRestore(undo);
+    }
+    const out = error ? { stock: [], testKeys: [], effects: { stock: [], testKeys: [] } } : ch.out(ctx.warn);
+    return JSON.parse(JSON.stringify({
+        id: id, requestId: w.requestId || null, tool: w.tool, agent: agent, args: w.args || {},
+        queuedAt: w.createdAt || null, at: at, device: agentDeviceId(),
+        status: error ? 'rejected' : 'applied', error: error || undefined,
+        stock: out.stock, testKeys: out.testKeys, effects: out.effects,
+        job: error ? undefined : ctx.job, order: error ? undefined : ctx.order,
+        warnings: error ? [] : warnings
+    }));
+}
+
+// The key a part number names: its own, a merged-in SKU, or a renamed one
+function agentFindKey(pn) {
+    const want = importPnKey(pn);
+    if (!want) return null;
+    const hit = DB.find(k => importPnKey(k.pn) === want) ||
+        DB.find(k => (k.mergedPNs || []).some(p => importPnKey(p) === want));
+    if (hit) return hit;
+    const to = resolvePnSupersession(pn);
+    return to ? DB.find(k => importPnKey(k.pn) === importPnKey(to)) || null : null;
+}
+
+// Take `qty` off a PN the way the job flows do (from `fromLoc` first), and
+// below zero when fewer are on record, where the job flows stop at 0
+function agentTakeStock(pn, qty, fromLoc) {
+    const before = stockData[pn] || 0;
+    const took = takeStockFrom(pn, qty, fromLoc);
+    if (qty > took) stockData[pn] = (stockData[pn] || 0) - (qty - took);
+    return { pn: pn, before: before, after: stockData[pn] || 0 };
+}
+
+// Add `qty` to a PN: a count below zero is made up first, and only what is
+// left over is put in a location (undefined = the new-stock location)
+function agentAddStock(pn, qty, locId) {
+    const before = stockData[pn] || 0;
+    const fill = before < 0 ? Math.min(-before, qty) : 0;
+    if (fill) stockData[pn] = before + fill;
+    if (qty > fill) addStockAt(pn, qty - fill, locId);
+    return { pn: pn, before: before, after: stockData[pn] || 0 };
+}
+
+// The test key a keyway's (and maybe part number's) test keys come off
+function agentTestKeyTarget(kw, pn) {
+    const k = resolveTestKeyKeyway(kw || '');
+    if (!k || !isLiveTestKeyEntry(testKeyInventory[k])) return null;
+    return { keyway: k, pn: getTestKeyTargetPn(k, pn) };
+}
+
+// Change a test key count by `delta`: the linked part number's own stock, or
+// the keyway-level count when the keyway has no linked key. Null when no
+// test key is on file for the keyway.
+function agentChangeTestKey(kw, pn, delta, fromLoc, who) {
+    const t = agentTestKeyTarget(kw, pn);
+    if (!t) return null;
+    if (t.pn) {
+        const r = delta < 0 ? agentTakeStock(t.pn, -delta, fromLoc) : agentAddStock(t.pn, delta, fromLoc);
+        return { keyway: t.keyway, pn: t.pn, before: r.before, after: r.after };
+    }
+    const e = testKeyInventory[t.keyway];
+    const before = e.qty || 0;
+    e.qty = before + delta;
+    e.updatedAt = new Date().toISOString();
+    e.updatedBy = who;
+    return { keyway: t.keyway, pn: null, before: before, after: e.qty };
+}
+
+function agentJobByNumber(num) {
+    const want = String(num || '').trim();
+    return want ? jobHistory.find(j => j.jobNumber && String(j.jobNumber).trim() === want) || null : null;
+}
+
+// A job dated today keeps the time of day; another date sits at noon (as the
+// Jobs page form does)
+function agentJobTime(date) {
+    if (!date || date === localDateStr()) return new Date().toISOString();
+    const [y, m, d] = String(date).split('-').map(Number);
+    return new Date(y, m - 1, d, 12).toISOString();
+}
+
+function agentKeyRecord(pn, qty) {
+    const k = findDbKey(pn);
+    return { pn: pn, qty: qty, fccid: (k && k.fccid) || '', cost: getKeyUnitCost(pn),
+        kind: keyKindLabel(k, pn), logo: keyLogoLabel(k), buttons: (k && k.buttons) || '' };
+}
+
+function agentJobTestKeyList(job) {
+    if (Array.isArray(job.testKeys) && job.testKeys.length) return job.testKeys;
+    return job.testKeysUsed > 0 ? [{ keyway: job.testKeyway || '', pn: job.testKeyPn || '', qty: job.testKeysUsed }] : [];
+}
+
+// The fields older records use for test keys: the first in the list, the total
+function agentSetLegacyTestFields(rec) {
+    const list = rec.testKeys || [];
+    rec.testKeysUsed = list.reduce((n, x) => n + (x.qty || 0), 0);
+    rec.testKeyway = list.length ? list[0].keyway : '';
+    if (list.length && list[0].pn) rec.testKeyPn = list[0].pn; else delete rec.testKeyPn;
+}
+
+// Keys at what they cost when logged, test keys with a part number at today's cost
+function agentJobPartsCost(rec) {
+    let c = 0;
+    (rec.keysUsed || []).forEach(k => { c += (k.qty || 0) * (typeof k.cost === 'number' ? k.cost : getKeyUnitCost(k.pn)); });
+    (rec.testKeys || []).forEach(t => { if (t.pn) c += (t.qty || 0) * getKeyUnitCost(t.pn); });
+    return Math.round(c * 100) / 100;
+}
+
+// Take a job's test keys; returns them as the job records them
+function agentTakeJobTestKeys(list, fromLoc, ctx) {
+    return (list || []).map(t => {
+        const qty = Math.max(1, parseInt(t.qty, 10) || 1);
+        if (!t.notOnFile) {
+            const r = agentChangeTestKey(t.keyway, t.pn, -qty, fromLoc, ctx.who);
+            if (r) { ctx.ch.test(r); return { keyway: r.keyway, pn: r.pn || '', qty: qty }; }
+        }
+        ctx.warn('No test key is on file for ' + (t.pn || t.keyway) + ', so none was taken from stock. It is listed on the job.');
+        return { keyway: t.keyway || t.pn || '', pn: '', qty: qty };
+    });
+}
+
+function agentApplyUseKey(inp, ctx) {
+    const key = agentFindKey(inp.pn);
+    if (!key) return 'No key ' + inp.pn + ' in the app, so nothing was taken.';
+    const pn = String(key.pn);
+    const qty = Math.max(1, parseInt(inp.qty, 10) || 1);
+    const from = stockLocations.jobLoc;
+    ctx.ch.stock(agentTakeStock(pn, qty, from));
+    if (inp.testKey !== false) {
+        const kw = inp.testKeyway || key.keyway;
+        const r = kw ? agentChangeTestKey(kw, inp.testKeyPn, -1, from, ctx.who) : null;
+        if (r) ctx.ch.test(r);
+        else ctx.warn(kw ? 'No test key is on file for the ' + kw + ' keyway, so none was taken.' : pn + ' has no keyway on file, so no test key was taken.');
+    }
+    saveStock();
+    saveTestKeyInventory();
+    if (inp.jobNumber) ctx.job = { jobNumber: inp.jobNumber };
+    return null;
+}
+
+function agentApplyNewJob(j, ctx) {
+    if (!j || !j.jobNumber) return 'The request has no job.';
+    const id = j.id || ('agent_' + ctx.id);
+    if (jobHistory.some(x => String(x.id) === String(id))) {
+        ctx.warn('This job was already in the app; nothing was changed.');
+        ctx.job = { jobNumber: j.jobNumber, id: id };
+        return null;
+    }
+    if (agentJobByNumber(j.jobNumber)) return 'Job ' + j.jobNumber + ' is already in the app. Nothing was changed.';
+    const keys = [];
+    for (const u of j.keysUsed || []) {
+        const k = agentFindKey(u.pn);
+        if (!k) return 'No key ' + u.pn + ' in the app. Nothing was changed.';
+        keys.push([String(k.pn), Math.max(1, parseInt(u.qty, 10) || 1)]);
+    }
+    const year = parseInt(j.year, 10) || 0;
+    const when = agentJobTime(j.date);
+    const from = stockLocations.jobLoc;
+    const record = {
+        id: id, jobNumber: j.jobNumber,
+        vehicleKey: `${j.make}|${j.model}|${year}|${year}`,
+        make: j.make || '', model: j.model || '', year: year, startYear: year, endYear: year,
+        jobType: j.jobType || '', label: '', cables: j.equipment || '',
+        startedAt: when, completedAt: when, durationMin: 0,
+        keysUsed: keys.map(([pn, qty]) => agentKeyRecord(pn, qty)),
+        testKeys: [], customerKeys: false,
+        charge: Number(j.charge) || 0, otherCost: Number(j.otherCost) || 0,
+        customer: j.customer || '', location: j.location || '', notes: j.notes || '',
+        startedBy: ctx.who, completedBy: ctx.who, agentWrite: ctx.id
+    };
+    keys.forEach(([pn, qty]) => ctx.ch.stock(agentTakeStock(pn, qty, from)));
+    record.testKeys = agentTakeJobTestKeys(j.testKeys, from, ctx);
+    agentSetLegacyTestFields(record);
+    if (hasStockLocations()) record.stockFrom = stockLocationName(from);
+    record.partsCost = agentJobPartsCost(record);
+    record.net = jobNet(record);
+    jobHistory.unshift(record);
+    jobHistory.sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
+    saveJobHistory();
+    saveStock();
+    saveTestKeyInventory();
+    ctx.job = { jobNumber: record.jobNumber, id: record.id, vehicle: jobVehicleTitle(record) };
+    return null;
+}
+
+// Change the fields given. A new keysUsed or testKeys list replaces the old
+// one and stock follows the difference.
+function agentApplyJobChanges(jobNumber, changes, ctx) {
+    const rec = agentJobByNumber(jobNumber);
+    if (!rec) return 'No job ' + jobNumber + ' in the app. Nothing was changed.';
+    changes = changes || {};
+    let newKeys = null;
+    if (Array.isArray(changes.keysUsed)) {
+        newKeys = new Map();
+        for (const u of changes.keysUsed) {
+            const k = agentFindKey(u.pn);
+            if (!k) return 'No key ' + u.pn + ' in the app. Nothing was changed.';
+            newKeys.set(String(k.pn), (newKeys.get(String(k.pn)) || 0) + Math.max(1, parseInt(u.qty, 10) || 1));
+        }
+    }
+    const from = stockLocations.jobLoc;
+    if (newKeys) {
+        const old = new Map();
+        (rec.keysUsed || []).forEach(u => {
+            const k = agentFindKey(u.pn);
+            const pn = k ? String(k.pn) : String(u.pn);
+            old.set(pn, (old.get(pn) || 0) + (parseInt(u.qty, 10) || 0));
+        });
+        new Set([...old.keys(), ...newKeys.keys()]).forEach(pn => {
+            const d = (newKeys.get(pn) || 0) - (old.get(pn) || 0);
+            if (d > 0) ctx.ch.stock(agentTakeStock(pn, d, from));
+            else if (d < 0) ctx.ch.stock(agentAddStock(pn, -d, from));
+        });
+        rec.keysUsed = [...newKeys].map(([pn, qty]) => {
+            const prev = (rec.keysUsed || []).find(u => String(u.pn) === pn);
+            return prev ? Object.assign({}, prev, { qty: qty }) : agentKeyRecord(pn, qty);
+        });
+    }
+    if (Array.isArray(changes.testKeys)) {
+        const tally = list => {
+            const m = new Map();
+            list.forEach(t => {
+                const tgt = !t.notOnFile && agentTestKeyTarget(t.keyway, t.pn);
+                if (!tgt) return;
+                const k = tgt.keyway + '\u0001' + tgt.pn;
+                const p = m.get(k);
+                m.set(k, Object.assign({}, tgt, { qty: (p ? p.qty : 0) + (parseInt(t.qty, 10) || 0) }));
+            });
+            return m;
+        };
+        const before = tally(agentJobTestKeyList(rec)), after = tally(changes.testKeys);
+        new Set([...before.keys(), ...after.keys()]).forEach(k => {
+            const t = after.get(k) || before.get(k);
+            const d = ((after.get(k) || {}).qty || 0) - ((before.get(k) || {}).qty || 0);
+            const r = d ? agentChangeTestKey(t.keyway, t.pn, -d, from, ctx.who) : null;
+            if (r) ctx.ch.test(r);
+        });
+        rec.testKeys = changes.testKeys.map(t => {
+            const qty = Math.max(1, parseInt(t.qty, 10) || 1);
+            const tgt = !t.notOnFile && agentTestKeyTarget(t.keyway, t.pn);
+            if (!tgt) ctx.warn('No test key is on file for ' + (t.pn || t.keyway) + ', so none was taken from stock. It is listed on the job.');
+            return tgt ? { keyway: tgt.keyway, pn: tgt.pn, qty: qty } : { keyway: t.keyway || t.pn || '', pn: '', qty: qty };
+        });
+        agentSetLegacyTestFields(rec);
+    }
+    if (changes.date) {
+        rec.completedAt = agentJobTime(changes.date);
+        rec.startedAt = rec.completedAt;
+    }
+    if (changes.make || changes.model || changes.year) {
+        const year = parseInt(changes.year || rec.year || rec.startYear, 10) || 0;
+        rec.make = changes.make || rec.make;
+        rec.model = changes.model || rec.model;
+        rec.year = year;
+        rec.startYear = year;
+        rec.endYear = year;
+        rec.vehicleKey = `${rec.make}|${rec.model}|${year}|${year}`;
+    }
+    if (changes.jobType !== undefined) rec.jobType = changes.jobType;
+    if (changes.equipment !== undefined) rec.cables = changes.equipment;
+    if (changes.charge !== undefined) rec.charge = Number(changes.charge) || 0;
+    if (changes.otherCost !== undefined) rec.otherCost = Number(changes.otherCost) || 0;
+    ['notes', 'customer', 'location'].forEach(f => { if (changes[f] !== undefined) rec[f] = String(changes[f]); });
+    if (newKeys || changes.testKeys) rec.partsCost = agentJobPartsCost(rec);
+    rec.net = jobNet(rec);
+    rec.editedAt = ctx.at;
+    rec.editedBy = ctx.who;
+    if (changes.date) jobHistory.sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
+    saveJobHistory();
+    saveStock();
+    saveTestKeyInventory();
+    ctx.job = { jobNumber: rec.jobNumber, id: rec.id, vehicle: jobVehicleTitle(rec), changed: Object.keys(changes) };
+    return null;
+}
+
+const agentSameVendor = (a, b) => String(a || '').toLowerCase().replace(/[^a-z0-9]/g, '') === String(b || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const agentSameInvoice = (a, b) => !!importPnKey(a) && importPnKey(a) === importPnKey(b);
+
+function purchaseOrderStatus(o) {
+    if (o.status === 'cancelled') return 'cancelled';
+    const lines = o.lines || [];
+    if (lines.every(l => (l.qtyReceived || 0) >= l.qty)) return 'received';
+    return lines.some(l => (l.qtyReceived || 0) > 0) ? 'partial' : 'on order';
+}
+
+function agentOrderSummary(o) {
+    return { id: o.id, vendor: o.vendor, invoice: o.invoice, status: o.status,
+        lines: (o.lines || []).map(l => ({ pn: l.pn, qty: l.qty, received: l.qtyReceived || 0 })) };
+}
+
+// An order of an invoice not on file yet. No stock changes.
+function agentApplyAddPurchase(inp, ctx) {
+    const o = inp.order;
+    if (!o || !o.id) return 'The request has no purchase.';
+    const same = purchaseOrders.find(x => x.id === o.id);
+    if (same) {
+        ctx.warn('This purchase was already in the app; nothing was changed.');
+        ctx.order = agentOrderSummary(same);
+        return null;
+    }
+    const onOrder = purchaseOrders.find(x => x.status !== 'cancelled' && agentSameVendor(x.vendor, o.vendor) && agentSameInvoice(x.invoice, o.invoice));
+    if (onOrder) return o.vendor + ' invoice ' + o.invoice + ' is already on file (' + onOrder.id + ', ' + onOrder.status + '). Nothing was added.';
+    const bought = purchaseHistory.find(p => agentSameVendor(p.vendor, o.vendor) && agentSameInvoice(p.invoice, o.invoice));
+    if (bought) return o.vendor + ' invoice ' + o.invoice + ' is already in the purchase history (' + bought.date + '). Nothing was added.';
+    const lines = [];
+    for (const l of o.lines || []) {
+        const k = agentFindKey(l.pn);
+        if (!k) return 'No key ' + l.pn + ' in the app. Nothing was added.';
+        lines.push({ pn: String(k.pn), qty: Math.max(1, parseInt(l.qty, 10) || 1),
+            priceEach: l.priceEach == null ? null : Number(l.priceEach), qtyReceived: 0 });
+    }
+    if (!lines.length) return 'The purchase has no lines.';
+    const rec = {
+        id: o.id, date: o.date || localDateStr(), vendor: o.vendor || '', invoice: o.invoice || '', notes: o.notes || '',
+        status: 'on order', lines: lines, receipts: [], createdAt: ctx.at, updatedAt: ctx.at, createdBy: ctx.who, agentWrite: ctx.id
+    };
+    purchaseOrders.unshift(rec);
+    savePurchaseOrders();
+    ctx.order = agentOrderSummary(rec);
+    return null;
+}
+
+// What arrived from an order: into stock (the new-stock location), one
+// purchase history record per part number, the rest stays on order
+function agentApplyReceive(inp, ctx) {
+    const o = purchaseOrders.find(x => x.id === inp.orderId);
+    if (!o) return 'Purchase ' + inp.orderId + ' is not in the app. Nothing was received.';
+    if (o.status === 'cancelled') return 'Purchase ' + o.id + ' was cancelled in the app. Nothing was received.';
+    if (o.status === 'received') return 'Purchase ' + o.id + ' was already received in full. Nothing was changed.';
+    const got = [];
+    for (const r of inp.lines || []) {
+        const k = agentFindKey(r.pn);
+        const line = (o.lines || []).find(l => importPnKey(l.pn) === importPnKey(r.pn) || (k && importPnKey(l.pn) === importPnKey(k.pn)));
+        if (!line) return r.pn + ' is not on ' + o.id + '. Nothing was received.';
+        got.push([line, Math.max(1, parseInt(r.qty, 10) || 1)]);
+    }
+    if (!got.length) return 'Nothing to receive.';
+    const date = inp.date || localDateStr();
+    got.forEach(([line, qty]) => {
+        const pn = String(line.pn);
+        const due = line.qty - (line.qtyReceived || 0);
+        if (qty > due) ctx.warn(pn + ': ' + qty + ' received but only ' + Math.max(0, due) + ' still due (' + line.qty + ' ordered). All ' + qty + ' were added to stock.');
+        ctx.ch.stock(agentAddStock(pn, qty));
+        line.qtyReceived = (line.qtyReceived || 0) + qty;
+        const key = findDbKey(pn);
+        const brand = keyKindLabel(key, pn);
+        const price = Number(line.priceEach) || 0;
+        purchaseHistory.unshift({
+            id: Date.now().toString() + '_' + pn + '_' + Math.random().toString(36).substr(2, 4),
+            date: date, vendor: o.vendor || 'Unknown', partNumber: pn, quantity: qty,
+            priceEach: price, total: Math.round(qty * price * 100) / 100, invoice: o.invoice || '',
+            notes: (brand ? '[' + brand + '] ' : '') + 'Received on order ' + o.id,
+            brand: brand, fccid: key ? key.fccid || '' : '', keyway: key ? key.keyway || '' : '',
+            fid: key ? getKeyPrimaryFid(key) || '' : '', orderId: o.id
+        });
+    });
+    o.status = purchaseOrderStatus(o);
+    o.updatedAt = ctx.at;
+    (o.receipts = o.receipts || []).push({ at: ctx.at, date: date, lines: got.map(([l, q]) => ({ pn: String(l.pn), qty: q })), writeId: ctx.id, by: ctx.who });
+    // A first price on file for this vendor, as Receive Delivery does
+    let priced = false;
+    got.forEach(([line]) => {
+        const pn = String(line.pn), price = Number(line.priceEach) || 0;
+        if (!o.vendor || !(price > 0)) return;
+        if (!vendorPrices[pn]) vendorPrices[pn] = {};
+        if (!vendorPrices[pn][o.vendor]) vendorPrices[pn][o.vendor] = { priceA: '', priceB: '', emergency: '', shell: '', oem: '' };
+        const vp = vendorPrices[pn][o.vendor];
+        if (!vp.priceA && !(Array.isArray(vp.variants) && vp.variants.length)) { vp.priceA = price.toFixed(2); priced = true; }
+    });
+    saveStock();
+    savePurchaseHistory();
+    savePurchaseOrders();
+    if (priced) saveVendorPrices();
+    ctx.order = agentOrderSummary(o);
+    return null;
+}
+
+const AGENT_APPLIERS = {
+    use_key: agentApplyUseKey,
+    add_job: (inp, ctx) => inp.mode === 'update' ? agentApplyJobChanges(inp.jobNumber, inp.changes, ctx) : agentApplyNewJob(inp.job, ctx),
+    update_job: (inp, ctx) => agentApplyJobChanges(inp.jobNumber, inp.changes, ctx),
+    add_purchase: agentApplyAddPurchase,
+    receive_purchase: agentApplyReceive
+};
+
+function agentRefreshViews(entries) {
+    const on = id => { const el = document.getElementById(id); return !!(el && el.classList.contains('on')); };
+    if (on('jobHistoryPanel')) renderJobHistory();
+    if (on('purchaseHistoryPanel')) renderPurchaseHistory();
+    if (on('stockLocationsPanel')) renderStockLocations();
+    if (on('testKeysPanel')) renderTestKeys();
+    renderHome();
+    applyFilters();
+    renderAgentAccessUI();
+    const ok = entries.filter(e => e.status === 'applied').length;
+    const no = entries.length - ok;
+    const who = [...new Set(entries.map(e => e.agent))].join(', ');
+    toast(who + ': ' + (ok ? ok + ' change' + (ok === 1 ? '' : 's') + ' applied' : '') + (ok && no ? ', ' : '') +
+        (no ? no + ' turned down' : '') + ' (Settings, AI Agents)');
+}
+
+// One line saying what a logged write was for
+function agentWriteSummary(e) {
+    const a = e.args || {};
+    const lines = Array.isArray(a.lines) ? a.lines : [];
+    const veh = a.vehicle ? [a.vehicle.year, a.vehicle.make, a.vehicle.model].filter(Boolean).join(' ') : '';
+    switch (e.tool) {
+        case 'use_key': return 'Used ' + (a.qty || 1) + '× ' + a.pn + (a.testKey === false ? '' : ' + test key') + (a.jobNumber ? ' for job ' + a.jobNumber : '');
+        case 'add_job': return (a.update ? 'Logged or changed job ' : 'Logged job ') + (a.jobNumber || '') + (veh ? ' · ' + veh : '');
+        case 'update_job': return 'Changed job ' + (a.jobNumber || '') + ': ' + Object.keys(a).filter(k => k !== 'jobNumber').join(', ');
+        case 'add_purchase': return 'On order: ' + (a.vendor || '') + ' invoice ' + (a.invoice || '') + ' (' + lines.map(l => l.qty + '× ' + l.pn).join(', ') + ')';
+        case 'receive_purchase': return 'Received ' + lines.map(l => l.qtyReceived + '× ' + l.pn).join(', ') + ' on ' + (a.invoice || a.purchaseId || '');
+        default: return e.tool;
+    }
+}
+
+// Settings, AI Agents: every write an agent made, newest first
+function agentActivityHtml() {
+    const rows = (agentWriteLog || []).slice(0, 30);
+    const waiting = agentWritesWaiting ? '<div style="font-size:11px;color:#e0a800;margin-bottom:6px;">' + agentWritesWaiting + ' waiting to be applied&hellip;</div>' : '';
+    if (!rows.length) return waiting ? '<div style="margin-top:12px;">' + waiting + '</div>' : '';
+    const esc = escapeJobText;
+    const counts = (list, label) => (list || []).map(r => esc(label(r)) + ' ' + r.before + '&rarr;<span style="color:' +
+        (r.after < 0 ? '#ff4444' : r.after === 0 ? '#e0a800' : 'inherit') + ';font-weight:600;">' + r.after + '</span>').join(' &middot; ');
+    return '<details style="margin-top:12px;"' + (agentWritesWaiting ? ' open' : '') + '><summary style="cursor:pointer;font-size:12px;font-weight:700;">Agent activity (' + agentWriteLog.length + ')</summary>' +
+        '<div style="margin-top:6px;">' + waiting + rows.map(e => {
+            const when = new Date(e.at);
+            const stock = [counts(e.stock, r => r.pn), counts(e.testKeys, r => 'test ' + (r.pn || r.keyway))].filter(Boolean).join(' &middot; ');
+            return '<div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:11px;">' +
+                '<div style="font-size:12px;"><span style="font-weight:600;">' + esc(e.agent) + '</span> &middot; ' + esc(agentWriteSummary(e)) + '</div>' +
+                '<div style="color:var(--dim);">' + esc(isNaN(when) ? '' : when.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) +
+                    (e.status === 'rejected' ? ' &middot; <span style="color:#ff4444;font-weight:600;">turned down</span>' : '') + '</div>' +
+                (stock ? '<div style="margin-top:2px;">' + stock + '</div>' : '') +
+                (e.error ? '<div style="color:#ff4444;margin-top:2px;">' + esc(e.error) + '</div>' : '') +
+                (e.warnings || []).map(w => '<div style="color:#e0a800;margin-top:2px;">' + esc(w) + '</div>').join('') +
+            '</div>';
+        }).join('') + '</div></details>';
 }
 
 // ===== Cloud storage layout =====
@@ -9180,6 +9895,7 @@ function cloudStorePayload() {
         deletedCustomKeys: deletedCustomKeys,
         fidPrefixes: fidPrefixes,
         purchaseHistory: purchaseHistory,
+        purchaseOrders: purchaseOrders,
         jobHistory: jobHistory,
         activeJobs: activeJobs,
         testKeyInventory: testKeyInventory,
@@ -9348,11 +10064,11 @@ async function uploadToCloud() {
         };
         const batch = firebaseDb.batch();
         const personalRef = firebaseDb.collection('users').doc(currentUser.uid);
-        // Stock counts (and where the stock is kept) are personal in every
-        // mode; without team sharing everything else lives under the user too
-        const own = sharedModeEnabled
-            ? { stockData: stockData, stockLocations: stockLocations }
-            : Object.assign({ stockData: stockData, stockLocations: stockLocations }, cloudStorePayload());
+        // Stock counts (and where the stock is kept) and the log of what AI
+        // agents changed are personal in every mode; without team sharing
+        // everything else lives under the user too
+        const personal = { stockData: stockData, stockLocations: stockLocations, agentWriteLog: agentWriteLog };
+        const own = sharedModeEnabled ? personal : Object.assign(personal, cloudStorePayload());
         let staged = stageCloudStores(batch, personalRef, own, stamp);
         let cleanups = [stageLegacyCleanup(batch, personalRef, Object.keys(own)) && personalRef.path];
 
@@ -9404,6 +10120,9 @@ async function downloadFromCloud() {
             saveToIndexedDB('stockLocations', stockLocations);
         }
         reconcileStockLocations();
+        if (Array.isArray(personalData.agentWriteLog) && mergeAgentWriteLog(personalData.agentWriteLog)) {
+            saveToIndexedDB('agentWriteLog', agentWriteLog);
+        }
     }
 
     // Check if user is authorized for shared mode
@@ -9587,12 +10306,29 @@ async function downloadFromCloud() {
             });
             savePurchaseHistory();
         }
+        if (Array.isArray(data.purchaseOrders) && data.purchaseOrders.length > 0) {
+            // By id; the copy changed last wins (a delivery or a cancel)
+            const byId = new Map(purchaseOrders.map((o, i) => [o.id, i]));
+            data.purchaseOrders.forEach(o => {
+                const i = byId.get(o.id);
+                if (i === undefined) { byId.set(o.id, purchaseOrders.length); purchaseOrders.push(o); }
+                else if (String(o.updatedAt || '') > String(purchaseOrders[i].updatedAt || '')) purchaseOrders[i] = o;
+            });
+            purchaseOrders.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+            savePurchaseOrders();
+        }
         if (data.jobHistory && data.jobHistory.length > 0) {
-            // Merge job history by ID
-            const existingJobIds = new Set(jobHistory.map(j => j.id));
+            // Merge job history by ID. A job edited since (editedAt) replaces
+            // the older copy; before, an edit never reached another device,
+            // which then sent its old copy back up.
+            const idxById = new Map(jobHistory.map((j, i) => [j.id, i]));
             data.jobHistory.forEach(j => {
-                if (!existingJobIds.has(j.id)) {
+                const i = idxById.get(j.id);
+                if (i === undefined) {
+                    idxById.set(j.id, jobHistory.length);
                     jobHistory.push(j);
+                } else if (String(j.editedAt || '') > String(jobHistory[i].editedAt || '')) {
+                    jobHistory[i] = j;
                 }
             });
             jobHistory.sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
@@ -9820,7 +10556,11 @@ if (firebaseEnabled && auth) {
             } catch (error) {
                 console.error('Initial sync failed:', error);
             }
+            // With a Read + write agent link, start watching for its writes
+            // (and carry out any that queued while the app was closed)
+            loadAgentTokens();
         } else {
+            stopAgentWriteListener();
             // Reset shared mode state on sign out
             cloudPulledThisSession = false;
             cloudStoreSeen = {};
@@ -12024,6 +12764,18 @@ let pnRenames = {};
 // Feature flags — set to true to re-enable
 let ENABLE_QUICK_MOVE_TO_GROUP = false;
 let purchaseHistory = [];
+// Purchases on order: what an AI agent recorded with add_purchase. They stay
+// on order until receive_purchase says what arrived; only then does stock go
+// up and a purchaseHistory record get written per delivery. Shared like
+// purchaseHistory. { id, date, vendor, invoice, notes, status ('on order',
+// 'partial', 'received', 'cancelled'), lines: [{ pn, qty, priceEach,
+// qtyReceived }], receipts: [{ at, date, lines, writeId, by }], createdAt,
+// updatedAt, createdBy }
+let purchaseOrders = [];
+// What AI agents changed through the agent bridge, newest first: one entry
+// per write the app carried out or turned down (see AGENT WRITES). Personal,
+// like stock: it is this user's agents and this user's stock.
+let agentWriteLog = [];
 // Job logging: completed jobs (newest first) + in-progress jobs keyed by job id
 // (keyed by id, not vehicleKey, so two identical vehicles can run jobs at once)
 let jobHistory = [];
@@ -13050,6 +13802,12 @@ async function loadLocalData() {
             
             const savedPurchaseHistory = await loadFromIndexedDB('purchaseHistory');
             if (savedPurchaseHistory) purchaseHistory = savedPurchaseHistory;
+
+            const savedPurchaseOrders = await loadFromIndexedDB('purchaseOrders');
+            if (Array.isArray(savedPurchaseOrders)) purchaseOrders = savedPurchaseOrders;
+
+            const savedAgentWriteLog = await loadFromIndexedDB('agentWriteLog');
+            if (Array.isArray(savedAgentWriteLog)) agentWriteLog = savedAgentWriteLog;
             
             const savedFidPrefixes = await loadFromIndexedDB('fidPrefixes');
             if (savedFidPrefixes) fidPrefixes = { ...fidPrefixes, ...savedFidPrefixes };
@@ -13309,6 +14067,16 @@ function saveJobHistory() {
     triggerAutoSync();
 }
 
+function savePurchaseOrders() {
+    saveToIndexedDB('purchaseOrders', purchaseOrders);
+    triggerAutoSync();
+}
+
+function saveAgentWriteLog() {
+    saveToIndexedDB('agentWriteLog', agentWriteLog);
+    triggerAutoSync();
+}
+
 function saveActiveJobs() {
     saveToIndexedDB('activeJobs', activeJobs);
     updateActiveJobsBadge();
@@ -13477,6 +14245,7 @@ function migratePnLiveStores(oldPn, newPn) {
         }
     });
     if (historyChanged) savePurchaseHistory();
+    if (renamePurchaseOrderPn(oldPn, newPn)) savePurchaseOrders();
 
     let supersessionsChanged = false;
     for (const k of Object.keys(pnSupersessions)) {
@@ -13492,6 +14261,20 @@ function migratePnLiveStores(oldPn, newPn) {
         }
     }
     if (supersessionsChanged) savePnSupersessions();
+}
+
+// A PN renamed or merged away: lines still on order follow it, like purchase
+// history. Returns true when a line changed; the caller saves.
+function renamePurchaseOrderPn(oldPn, newPn) {
+    let changed = false;
+    purchaseOrders.forEach(o => (o.lines || []).forEach(l => {
+        if (String(l.pn) === String(oldPn)) {
+            l.pn = String(newPn);
+            o.updatedAt = new Date().toISOString();
+            changed = true;
+        }
+    }));
+    return changed;
 }
 
 function saveAutelIKeyCompatibility() {
@@ -17210,6 +17993,7 @@ function executeKeyMerge(target, source, absorbedIdx) {
         if (String(p.partNumber) === sourcePn) { p.partNumber = targetPn; phChanged = true; }
     });
     if (phChanged) savePurchaseHistory();
+    if (renamePurchaseOrderPn(sourcePn, targetPn)) savePurchaseOrders();
 
     // Job history keys-used: re-point to the survivor
     let jhChanged = false;
@@ -22242,6 +23026,8 @@ function exportData() {
         fidMerges: fidMerges,
         fidPrefixes: fidPrefixes,
         purchaseHistory: purchaseHistory,
+        purchaseOrders: purchaseOrders,
+        agentWriteLog: agentWriteLog,
         jobHistory: jobHistory,
         activeJobs: activeJobs,
         testKeyInventory: testKeyInventory,
@@ -22385,6 +23171,16 @@ function importData(event) {
             if (data.purchaseHistory) {
                 purchaseHistory = data.purchaseHistory;
                 savePurchaseHistory();
+            }
+
+            if (Array.isArray(data.purchaseOrders)) {
+                purchaseOrders = data.purchaseOrders;
+                savePurchaseOrders();
+            }
+
+            if (Array.isArray(data.agentWriteLog)) {
+                agentWriteLog = data.agentWriteLog;
+                saveAgentWriteLog();
             }
 
             if (data.jobHistory) {
@@ -32793,7 +33589,47 @@ function populatePurchaseHistoryFilters() {
     fill('historyBrand', 'All types', purchaseHistory.map(p => p.brand));
 }
 
+// Purchases on order (recorded by an AI agent with add_purchase): not in
+// stock yet. Only the agent's receive_purchase adds what arrives.
+function renderPurchaseOrders() {
+    const el = document.getElementById('purchaseOrdersList');
+    if (!el) return;
+    const open = purchaseOrders.filter(o => o.status === 'on order' || o.status === 'partial');
+    if (!open.length) { el.innerHTML = ''; return; }
+    const esc = escapeJobText;
+    el.innerHTML = '<div style="font-size:12px;font-weight:700;color:var(--accent2);margin:8px 0 6px;">On order (' + open.length + ')</div>' +
+        open.map(o => {
+            const lines = (o.lines || []).map(l => {
+                const got = l.qtyReceived || 0;
+                return '<div style="font-size:12px;margin-top:3px;"><strong>' + esc(l.pn) + '</strong> &middot; ' + got + ' of ' + l.qty + ' received' +
+                    (l.priceEach > 0 ? ' <span style="color:var(--dim);">&middot; ' + fmtMoney(l.priceEach) + ' ea</span>' : '') + '</div>';
+            }).join('');
+            return '<div class="purchase-item" style="border-color:var(--accent2);">' +
+                '<div class="purchase-item-header"><div>' +
+                    '<div class="purchase-item-pn">' + esc(o.vendor || '') + (o.invoice ? ' <span style="font-size:12px;color:var(--dim);">invoice ' + esc(o.invoice) + '</span>' : '') + '</div>' +
+                    '<div style="font-size:11px;color:var(--dim);">' + esc(o.id) + ' &middot; ' + (o.status === 'partial' ? 'partly received' : 'on order') + (o.createdBy ? ' &middot; ' + esc(o.createdBy) : '') + '</div>' +
+                '</div><div class="purchase-item-date">' + esc(o.date || '') + '</div></div>' +
+                lines +
+                (o.notes ? '<div style="font-size:11px;color:var(--dim);margin-top:4px;">Notes: ' + esc(o.notes) + '</div>' : '') +
+                '<button onclick="cancelPurchaseOrder(\'' + jsAttrArg(o.id) + '\')" style="margin-top:8px;padding:5px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:#ff4444;font-size:11px;cursor:pointer;">Cancel order</button>' +
+            '</div>';
+        }).join('') +
+        '<div style="font-size:11px;color:var(--dim);margin:0 0 10px;">Not in stock yet. Your AI assistant adds what arrives (receive_purchase).</div>';
+}
+
+function cancelPurchaseOrder(id) {
+    const o = purchaseOrders.find(x => x.id === id);
+    if (!o) return;
+    if (!confirm('Cancel ' + (o.vendor || '') + ' invoice ' + (o.invoice || o.id) + '?\n\nWhat already arrived stays in stock; the rest is no longer on order.')) return;
+    o.status = 'cancelled';
+    o.updatedAt = new Date().toISOString();
+    savePurchaseOrders();
+    renderPurchaseHistory();
+    toast('Order cancelled');
+}
+
 function renderPurchaseHistory() {
+    renderPurchaseOrders();
     const val = id => document.getElementById(id).value;
     const search = val('historySearch').toLowerCase().trim();
     const vendor = val('historyVendor'), keyType = val('historyKeyType'), brand = val('historyBrand');
@@ -32956,6 +33792,7 @@ function openJobEditModal(jobId) {
         `<option value="${t}"${t === rec.jobType ? ' selected' : ''}>${t}</option>`
     ).join('');
     document.getElementById('jobEditLabel').value = rec.label || '';
+    document.getElementById('jobEditNumber').value = rec.jobNumber || '';
     document.getElementById('jobEditCables').value = rec.cables || '';
     document.getElementById('jobEditCharge').value = rec.charge > 0 ? rec.charge : '';
     document.getElementById('jobEditNotes').value = rec.notes || '';
@@ -32974,6 +33811,10 @@ function closeJobEditModal() {
 function saveJobEdit() {
     const rec = jobHistory.find(j => String(j.id) === String(jobEditRecordId));
     if (!rec) { toast('Job record not found'); closeJobEditModal(); return; }
+    const jobNumber = document.getElementById('jobEditNumber').value.trim();
+    const numberProblem = jobNumberProblem(jobNumber, rec.id);
+    if (numberProblem) { toast(numberProblem); return; }
+    if (jobNumber) rec.jobNumber = jobNumber; else delete rec.jobNumber;
     rec.jobType = document.getElementById('jobEditType').value || '';
     rec.label = document.getElementById('jobEditLabel').value.trim();
     rec.cables = document.getElementById('jobEditCables').value.trim();
@@ -33158,6 +33999,7 @@ function openJobCompleteModal(jobId) {
         `<option value="${t}"${t === job.jobType ? ' selected' : ''}>${t}</option>`
     ).join('');
     document.getElementById('jobLabel').value = job.label || '';
+    document.getElementById('jobCompleteNumber').value = nextJobNumber(localDateStr());
     document.getElementById('jobCables').value = '';
     document.getElementById('jobTestKeys').value = '';
     document.getElementById('jobCharge').value = '';
@@ -33226,6 +34068,9 @@ function saveJobComplete() {
         closeJobCompleteModal();
         return;
     }
+    const jobNumber = document.getElementById('jobCompleteNumber').value.trim();
+    const numberProblem = jobNumberProblem(jobNumber);
+    if (numberProblem) { toast(numberProblem); return; }
 
     const completedAt = new Date().toISOString();
     const keysUsed = Object.entries(jobKeysUsedSelection).map(([pn, qty]) => {
@@ -33255,6 +34100,7 @@ function saveJobComplete() {
         startedBy: job.startedBy,
         completedBy: currentUser?.displayName || currentUser?.email || 'Unknown'
     };
+    if (jobNumber) record.jobNumber = jobNumber;
 
     // Deduct used keys from inventory, from the location the keys came from
     // first (the jobs location unless picked otherwise)
@@ -33314,7 +34160,7 @@ function renderJobRecordCard(job, viewingVehicleKey) {
     return '<div class="purchase-item">' +
         '<div class="purchase-item-header">' +
             '<div>' +
-                '<div class="purchase-item-pn">' + typeChip + escapeJobText(jobVehicleTitle(job)) + (job.label ? ' <span style="color:var(--accent2);font-size:12px;">— ' + escapeJobText(job.label) + '</span>' : '') + '</div>' +
+                '<div class="purchase-item-pn">' + typeChip + (job.jobNumber ? '<span style="color:var(--dim);font-size:12px;">#' + escapeJobText(job.jobNumber) + '</span> ' : '') + escapeJobText(jobVehicleTitle(job)) + (job.label ? ' <span style="color:var(--accent2);font-size:12px;">— ' + escapeJobText(job.label) + '</span>' : '') + '</div>' +
                 '<div style="font-size:12px;color:var(--dim);">' + dateStr + (job.durationMin ? ' • ' + formatJobDuration(job.durationMin) : '') + otherEntry + '</div>' +
             '</div>' +
             '<div style="display:flex;align-items:center;gap:8px;">' +
@@ -33374,7 +34220,7 @@ function renderJobHistory() {
         return `<div class="purchase-item" style="padding:0;overflow:hidden;">
             <div onclick="toggleJobDetail('${idEsc}')" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px;cursor:pointer;">
                 <div style="min-width:0;">
-                    <div style="font-weight:600;font-size:14px;">${escapeJobText(jobVehicleTitle(j))}</div>
+                    <div style="font-weight:600;font-size:14px;">${j.jobNumber ? `<span style="color:var(--dim);font-size:12px;font-weight:400;">#${escapeJobText(j.jobNumber)}</span> ` : ''}${escapeJobText(jobVehicleTitle(j))}</div>
                     <div style="font-size:12px;color:var(--dim);margin-top:2px;">${dateStr}${j.jobType ? ' \u2022 <span style="color:var(--accent);font-weight:600;">' + escapeJobText(jobTypeShort(j.jobType)) + '</span>' : ''}${sub ? ' \u2022 ' + escapeJobText(sub) : ''}</div>
                     <div style="font-size:12px;color:var(--dim);margin-top:2px;">${keys ? '🔑 ' + escapeJobText(keys) : j.customerKeys ? '🤝 Customer\'s key' : 'No keys used'}</div>
                 </div>
@@ -33498,6 +34344,29 @@ function fmtMoney(n) {
 let jobForm = null;        // { keys: {pn: qty}, extraPns: [], testQty: {id: qty}, extraTest: [], testRows: [], free: bool }
 let jobFormVehicles = [];  // getUniqueVehicles() as of opening the form
 
+// Job numbers: YYMMDD-NN, the job's date then the job of that day
+// (261204-01). AI agents find a job by its number (update_job).
+const JOB_NUMBER_RE = /^\d{6}-\d{2}$/;
+
+function nextJobNumber(dateStr) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr || localDateStr()) || /^(\d{4})-(\d{2})-(\d{2})/.exec(localDateStr());
+    const pre = m[1].slice(2) + m[2] + m[3] + '-';
+    let max = 0;
+    jobHistory.forEach(j => {
+        const n = String(j.jobNumber || '');
+        if (n.startsWith(pre)) max = Math.max(max, parseInt(n.slice(pre.length), 10) || 0);
+    });
+    return pre + String(Math.min(99, max + 1)).padStart(2, '0');
+}
+
+// Why a job number cannot be used ('' when it can; blank is allowed)
+function jobNumberProblem(num, exceptId) {
+    if (!num) return '';
+    if (!JOB_NUMBER_RE.test(num)) return 'Job # is the date and the job of that day, like ' + nextJobNumber();
+    const other = jobHistory.find(j => j.jobNumber === num && String(j.id) !== String(exceptId));
+    return other ? 'Job # ' + num + ' is already used (' + jobVehicleTitle(other) + ')' : '';
+}
+
 function jobVehicleTitle(job) {
     return job.year ? `${job.year} ${job.make} ${job.model}` : `${job.make} ${job.model} ${job.startYear}-${job.endYear}`;
 }
@@ -33521,6 +34390,8 @@ function openJobForm(prefill) {
     jobFormVehicles = getUniqueVehicles();
     const el = id => document.getElementById(id);
     el('jobFormDate').value = localDateStr();
+    el('jobFormNumber').value = nextJobNumber(localDateStr());
+    el('jobFormNumber').dataset.auto = '1';
     ['jobFormYearText', 'jobFormMakeText', 'jobFormModelText', 'jobFormCharge', 'jobFormOtherCost', 'jobFormCustomer',
         'jobFormLocation', 'jobFormNotes', 'jobFormKeySearch'].forEach(id => { el(id).value = ''; });
     el('jobFormCustomerKeys').checked = false;
@@ -33545,6 +34416,12 @@ function openJobForm(prefill) {
     updateJobFormTotals();
     el('jobFormPanel').classList.add('on');
     el('jobFormPanel').scrollTop = 0;
+}
+
+// A number filled in for the date follows the date; a typed one stays
+function onJobFormDateChange() {
+    const box = document.getElementById('jobFormNumber');
+    if (box.dataset.auto === '1') box.value = nextJobNumber(document.getElementById('jobFormDate').value);
 }
 
 function closeJobForm() {
@@ -33835,6 +34712,9 @@ function saveJobForm() {
     if (!v.make || !v.model) { toast('Pick the make and model'); return; }
     if (!v.year) { toast('Pick the year'); return; }
     const val = id => document.getElementById(id).value;
+    const jobNumber = val('jobFormNumber').trim();
+    const numberProblem = jobNumberProblem(jobNumber);
+    if (numberProblem) { toast(numberProblem); return; }
     const dateStr = val('jobFormDate') || localDateStr();
     const [dy, dm, dd] = dateStr.split('-').map(Number);
     // Today's jobs keep the time of day; an earlier date sits at noon
@@ -33869,6 +34749,7 @@ function saveJobForm() {
         notes: val('jobFormNotes').trim(),
         startedBy: who, completedBy: who
     };
+    if (jobNumber) record.jobNumber = jobNumber;
     if (testKeys.length && testKeys[0].pn) record.testKeyPn = testKeys[0].pn;
 
     const from = jobFormStockFrom();
@@ -34514,6 +35395,8 @@ function saveDelivery() {
     const invoice = val('deliveryInvoice').trim();
     if (invoice && purchaseHistory.some(p => importPnKey(p.invoice) === importPnKey(invoice)) &&
         !confirm(`Invoice ${invoice} is already in your purchase history. Add these keys anyway?`)) return;
+    const onOrder = invoice && purchaseOrders.find(o => (o.status === 'on order' || o.status === 'partial') && importPnKey(o.invoice) === importPnKey(invoice));
+    if (onOrder && !confirm(`Invoice ${invoice} is on order (${onOrder.vendor}, ${onOrder.id}), recorded by your AI assistant. Receive it through the assistant instead: adding it here too counts these keys twice when it does. Add them here anyway?`)) return;
     const dead = items.filter(it => isDiscontinued(it.pn)).map(it => it.pn);
     if (dead.length && !confirm(`Discontinued: ${dead.join(', ')}. Add to stock anyway?`)) return;
     const loc = hasStockLocations() ? (val('deliveryLoc') || '') : undefined;
