@@ -2234,6 +2234,7 @@
             background: var(--card);
             border-bottom: 1px solid var(--border);
             display: flex;
+            flex-wrap: wrap;
             gap: 8px;
         }
         
@@ -4682,7 +4683,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v302</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v303</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -5500,7 +5501,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v302</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v303</p>
         </div>
 
         <div class="settings-section">
@@ -5512,7 +5513,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v302<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v303<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -5552,7 +5553,8 @@
     <div style="padding:16px;">
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
             <button class="inv-action primary" onclick="openDeliveryPanel()">📷 Receive delivery</button>
-            <button class="inv-action" onclick="openAddInventory()">➕ Add by FID</button>
+            <button class="inv-action primary" onclick="openFidStockPanel()">📋 Stock by FID</button>
+            <button class="inv-action" onclick="openAddInventory()">➕ Add an order</button>
             <button class="inv-action" onclick="openTestKeysPanel()">🗝️ Test keys</button>
             <button class="inv-action" onclick="openPurchaseHistory()">📜 Purchases</button>
         </div>
@@ -7639,10 +7641,11 @@
         <div class="add-inv-title">📜 Purchase History</div>
     </div>
     <div class="purchase-history-filters">
-        <input type="text" class="add-inv-input" id="historySearch" placeholder="Search..." oninput="filterPurchaseHistory()">
-        <select class="add-inv-select" id="historyVendor" onchange="filterPurchaseHistory()">
-            <option value="">All Vendors</option>
-        </select>
+        <input type="text" class="add-inv-input" id="historySearch" placeholder="Search part number, invoice, FCC ID..." oninput="filterPurchaseHistory()" style="flex:1 1 100%;">
+        <select class="add-inv-select" id="historyVendor" onchange="filterPurchaseHistory()" style="flex:1 1 30%;width:auto;min-width:0;"></select>
+        <select class="add-inv-select" id="historyKeyType" onchange="filterPurchaseHistory()" style="flex:1 1 30%;width:auto;min-width:0;"></select>
+        <select class="add-inv-select" id="historyBrand" onchange="filterPurchaseHistory()" style="flex:1 1 30%;width:auto;min-width:0;"></select>
+        <div id="historySummary" style="flex:1 1 100%;font-size:12px;color:var(--dim);"></div>
     </div>
     <div class="purchase-history-list" id="purchaseHistoryList"></div>
 </div>
@@ -8361,6 +8364,15 @@
 
         <button class="jf-save" id="deliverySaveBtn" onclick="saveDelivery()">Add to Stock</button>
     </div>
+</div>
+
+<!-- Inventory: stock by FID -->
+<div class="panel" id="fidStockPanel" style="z-index:212;">
+    <div class="panel-header">
+        <button class="back-btn" onclick="fidStockBack()">←</button>
+        <h2 id="fidStockTitle">📋 Stock by FID</h2>
+    </div>
+    <div id="fidStockBody" style="padding:16px;"></div>
 </div>
 
 <!-- Quick new key (from a delivery) -->
@@ -17628,6 +17640,7 @@ function refreshStockViews(pn) {
     const block = document.getElementById('keyStockLocBlock');
     if (block && block.dataset.pn === String(pn)) block.innerHTML = keyStockLocationsHtml(pn);
     if (document.getElementById('stockLocationsPanel').classList.contains('on')) renderStockLocations();
+    if (fidStock && document.getElementById('fidStockPanel').classList.contains('on')) renderFidStock();
     applyFilters();
 }
 
@@ -20567,6 +20580,8 @@ function goHome() {
     jobForm = null;
     document.getElementById('deliveryPanel').classList.remove('on');
     delivery = null;
+    document.getElementById('fidStockPanel').classList.remove('on');
+    fidStock = null;
     document.getElementById('quickKeyModal').classList.remove('on');
     showHome();
 }
@@ -33317,10 +33332,16 @@ function submitBulkInventory() {
         'Total items added: ' + totalItems;
 }
 
-// Purchase History
+// Purchase History: newest purchase date first, narrowed by distributor, key
+// type, the type bought as (Aftermarket, OEM...) and a search
+function purchaseKeyType(p) {
+    const k = findDbKey(p.partNumber);
+    return (k && k.keyType) || 'Unknown';
+}
+
 function openPurchaseHistory() {
+    populatePurchaseHistoryFilters();
     renderPurchaseHistory();
-    populateHistoryVendorFilter();
     document.getElementById('purchaseHistoryPanel').classList.add('on');
 }
 
@@ -33328,63 +33349,70 @@ function closePurchaseHistory() {
     document.getElementById('purchaseHistoryPanel').classList.remove('on');
 }
 
-function populateHistoryVendorFilter() {
-    const vendors = new Set();
-    purchaseHistory.forEach(p => {
-        if (p.vendor) vendors.add(p.vendor);
-    });
-    
-    const select = document.getElementById('historyVendor');
-    select.innerHTML = '<option value="">All Vendors</option>';
-    Array.from(vendors).sort().forEach(v => {
-        const opt = document.createElement('option');
-        opt.value = v;
-        opt.textContent = v;
-        select.appendChild(opt);
-    });
+function populatePurchaseHistoryFilters() {
+    const fill = (id, all, values) => {
+        const select = document.getElementById(id);
+        const cur = select.value;
+        const list = [...new Set(values.filter(Boolean))].sort((a, b) => a.localeCompare(b));
+        select.innerHTML = `<option value="">${all}</option>` + list.map(v => `<option value="${escapeJobText(v)}">${escapeJobText(v)}</option>`).join('');
+        if (list.includes(cur)) select.value = cur;
+    };
+    fill('historyVendor', 'All distributors', purchaseHistory.map(p => p.vendor));
+    fill('historyKeyType', 'All key types', purchaseHistory.map(purchaseKeyType));
+    fill('historyBrand', 'All types', purchaseHistory.map(p => p.brand));
 }
 
 function renderPurchaseHistory() {
-    if (purchaseHistory.length === 0) {
-        document.getElementById('purchaseHistoryList').innerHTML = '<div class="add-inv-placeholder">No purchase history yet</div>';
+    const val = id => document.getElementById(id).value;
+    const search = val('historySearch').toLowerCase().trim();
+    const vendor = val('historyVendor'), keyType = val('historyKeyType'), brand = val('historyBrand');
+    const rows = purchaseHistory.filter(p => {
+        if (vendor && p.vendor !== vendor) return false;
+        if (brand && p.brand !== brand) return false;
+        const kt = purchaseKeyType(p);
+        if (keyType && kt !== keyType) return false;
+        return !search || [p.partNumber, p.fccid, p.vendor, p.invoice, p.notes, p.brand, kt, p.date].join(' ').toLowerCase().includes(search);
+    }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.id || '').localeCompare(String(a.id || '')));
+
+    const units = rows.reduce((n, p) => n + (Number(p.quantity) || 0), 0);
+    const spent = rows.reduce((n, p) => n + (Number(p.total) || 0), 0);
+    document.getElementById('historySummary').textContent = purchaseHistory.length
+        ? `${rows.length} purchase${rows.length === 1 ? '' : 's'} · ${units} key${units === 1 ? '' : 's'} · ${fmtMoney(spent)}` : '';
+    if (rows.length === 0) {
+        document.getElementById('purchaseHistoryList').innerHTML = `<div class="add-inv-placeholder">${purchaseHistory.length ? 'No purchases match these filters' : 'No purchase history yet'}</div>`;
         return;
     }
-    
-    document.getElementById('purchaseHistoryList').innerHTML = purchaseHistory.map(p => {
-        const dateStr = new Date(p.date).toLocaleDateString();
+    // "2026-07-09" read as a local day, not UTC midnight (which shows the day before)
+    const dateText = d => {
+        const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || ''));
+        const dt = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(d);
+        return isNaN(dt) ? '' : dt.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+    };
+    const esc = escapeJobText;
+    document.getElementById('purchaseHistoryList').innerHTML = rows.map(p => {
+        const kt = purchaseKeyType(p);
+        const sub = [kt !== 'Unknown' ? kt : '', p.brand, p.fccid && String(p.fccid) !== String(p.partNumber) ? 'FCC: ' + p.fccid : ''].filter(Boolean).join(' • ');
         return '<div class="purchase-item">' +
             '<div class="purchase-item-header">' +
                 '<div>' +
-                    '<div class="purchase-item-pn">' + p.partNumber + '</div>' +
-                    '<div style="font-size:12px;color:var(--dim);">' + (p.fccid ? 'FCC: ' + p.fccid : '') + '</div>' +
+                    '<div class="purchase-item-pn">' + esc(p.partNumber) + '</div>' +
+                    '<div style="font-size:12px;color:var(--dim);">' + esc(sub) + '</div>' +
                 '</div>' +
-                '<div class="purchase-item-date">' + dateStr + '</div>' +
+                '<div class="purchase-item-date">' + dateText(p.date) + '</div>' +
             '</div>' +
             '<div class="purchase-item-details">' +
-                '<span>Qty: <strong>' + p.quantity + '</strong></span>' +
-                '<span class="purchase-item-vendor">' + p.vendor + '</span>' +
-                (p.priceEach > 0 ? '<span class="purchase-item-total">$' + p.total.toFixed(2) + '</span>' : '') +
+                '<span>Qty: <strong>' + (Number(p.quantity) || 0) + '</strong></span>' +
+                '<span class="purchase-item-vendor">' + esc(p.vendor || '') + '</span>' +
+                (p.priceEach > 0 ? '<span style="color:var(--dim);">' + fmtMoney(p.priceEach) + ' ea</span><span class="purchase-item-total">' + fmtMoney(p.total) + '</span>' : '') +
             '</div>' +
-            (p.invoice ? '<div style="font-size:11px;color:var(--dim);margin-top:6px;">Invoice: ' + p.invoice + '</div>' : '') +
-            (p.notes ? '<div style="font-size:11px;color:var(--dim);margin-top:4px;">Notes: ' + p.notes + '</div>' : '') +
+            (p.invoice ? '<div style="font-size:11px;color:var(--dim);margin-top:6px;">Invoice: ' + esc(p.invoice) + '</div>' : '') +
+            (p.notes && String(p.notes).trim() && String(p.notes).trim() !== '[' + p.brand + ']' ? '<div style="font-size:11px;color:var(--dim);margin-top:4px;">Notes: ' + esc(p.notes) + '</div>' : '') +
         '</div>';
     }).join('');
 }
 
 function filterPurchaseHistory() {
-    const search = document.getElementById('historySearch').value.toLowerCase();
-    const vendor = document.getElementById('historyVendor').value;
-    
-    const items = document.querySelectorAll('#purchaseHistoryList .purchase-item');
-    items.forEach(item => {
-        const text = item.textContent.toLowerCase();
-        let show = true;
-        
-        if (search && !text.includes(search)) show = false;
-        if (vendor && !text.includes(vendor.toLowerCase())) show = false;
-        
-        item.style.display = show ? '' : 'none';
-    });
+    renderPurchaseHistory();
 }
 
 // ===================== JOB LOGGING =====================
@@ -34562,6 +34590,170 @@ function invMoveOne(pn, fromId, toId) {
     if (!moveStockBetween(pn, 1, fromId, toId)) return;
     toast(`1 × ${pn} → ${stockLocationName(toId)}`);
     refreshStockViews(pn);
+}
+
+// ===================== INVENTORY: STOCK BY FID =====================
+// Pick a manufacturer's FID prefix, walk its FIDs, and on an FID see every
+// key filed under it with −/+ for the stock. Keys in stock come first; the
+// order is set when the FID opens so rows do not jump while counting.
+let fidStock = null;  // { prefix, fid, order: [pn], loc }
+
+function fidStockGroups() {
+    const groups = new Map();
+    DB.forEach(k => {
+        const fid = getKeyPrimaryFid(k);
+        if (!fid) return;
+        if (!groups.has(fid)) groups.set(fid, []);
+        groups.get(fid).push(k);
+    });
+    return groups;
+}
+
+const fidPrefixOf = fid => String(fid).split('-')[0];
+const fidNumberOf = fid => parseInt(String(fid).split('-')[1], 10) || 0;
+
+function fidBandLabel(fid) {
+    const d = fidBandDigit(fid);
+    return d === null ? '' : d === FID_ANTIQUE_DIGIT ? 'Antique' : (FID_BAND_NAMES[d] || '');
+}
+
+function openFidStockPanel() {
+    let loc = '*';
+    if (hasStockLocations()) {
+        loc = getStockLocation(stockLocView) ? stockLocView
+            : stockLocations.jobLoc || stockLocations.locations[0].id;
+    }
+    fidStock = { prefix: null, fid: null, order: [], loc: loc };
+    renderFidStock();
+    document.getElementById('fidStockPanel').classList.add('on');
+}
+
+function closeFidStockPanel() {
+    document.getElementById('fidStockPanel').classList.remove('on');
+    fidStock = null;
+}
+
+// Back: an FID's keys -> the prefix's FIDs -> the prefixes -> Inventory
+function fidStockBack() {
+    if (!fidStock) return;
+    if (fidStock.fid) fidStock.fid = null;
+    else if (fidStock.prefix) fidStock.prefix = null;
+    else { closeFidStockPanel(); return; }
+    renderFidStock();
+    document.getElementById('fidStockPanel').scrollTop = 0;
+}
+
+function fidStockPickPrefix(prefix) {
+    fidStock.prefix = prefix;
+    renderFidStock();
+    document.getElementById('fidStockPanel').scrollTop = 0;
+}
+
+function fidStockPickFid(fid) {
+    const keys = fidStockGroups().get(fid) || [];
+    fidStock.fid = fid;
+    fidStock.order = keys.slice().sort((a, b) =>
+        ((stockData[b.pn] || 0) > 0 ? 1 : 0) - ((stockData[a.pn] || 0) > 0 ? 1 : 0) ||
+        (stockData[b.pn] || 0) - (stockData[a.pn] || 0) ||
+        String(a.pn).localeCompare(String(b.pn), undefined, { numeric: true })).map(k => String(k.pn));
+    renderFidStock();
+    document.getElementById('fidStockPanel').scrollTop = 0;
+}
+
+function fidStockSetLoc(id) {
+    fidStock.loc = id;
+    renderFidStock();
+}
+
+function renderFidStock() {
+    if (!fidStock) return;
+    const title = document.getElementById('fidStockTitle');
+    const body = document.getElementById('fidStockBody');
+    const groups = fidStockGroups();
+    const units = keys => keys.reduce((n, k) => n + (stockData[k.pn] || 0), 0);
+    const row = (onclick, main, sub, right) => `
+        <div onclick="${onclick}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 12px;background:var(--card);border:1px solid var(--border);border-radius:10px;margin-bottom:8px;cursor:pointer;">
+            <div style="min-width:0;">
+                <div style="font-weight:700;font-size:16px;">${main}</div>
+                ${sub ? `<div style="font-size:11px;color:var(--dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${sub}</div>` : ''}
+            </div>
+            <div style="flex-shrink:0;text-align:right;font-size:12px;color:var(--dim);">${right} <span style="color:var(--accent);font-size:16px;">›</span></div>
+        </div>`;
+    const stockTag = n => `<span style="font-weight:700;color:${n > 0 ? 'var(--success)' : 'var(--dim)'};">${n} in stock</span>`;
+
+    if (!fidStock.prefix) {
+        title.textContent = '📋 Stock by FID';
+        const byPrefix = new Map();
+        groups.forEach((keys, fid) => {
+            const p = fidPrefixOf(fid);
+            if (!byPrefix.has(p)) byPrefix.set(p, { fids: 0, units: 0 });
+            byPrefix.get(p).fids++;
+            byPrefix.get(p).units += units(keys);
+        });
+        const name = p => (fidPrefixes[p] && fidPrefixes[p].name) || p;
+        const prefixes = [...byPrefix.keys()].sort((a, b) => name(a).localeCompare(name(b)));
+        body.innerHTML = prefixes.length
+            ? '<div style="font-size:12px;color:var(--dim);margin-bottom:12px;">Pick a manufacturer.</div>' +
+              prefixes.map(p => row(`fidStockPickPrefix('${jsArg(p)}')`,
+                `<span style="color:var(--accent);font-family:monospace;">${escapeJobText(p)}</span> ${escapeJobText(name(p) === p ? '' : name(p))}`,
+                `${byPrefix.get(p).fids} FID${byPrefix.get(p).fids === 1 ? '' : 's'}`, stockTag(byPrefix.get(p).units))).join('')
+            : '<div class="add-inv-placeholder">No FIDs assigned yet — assign them under FID on the home screen</div>';
+        return;
+    }
+
+    if (!fidStock.fid) {
+        const p = fidStock.prefix;
+        title.textContent = '📋 ' + p + ' FIDs';
+        const fids = [...groups.keys()].filter(f => fidPrefixOf(f) === p).sort((a, b) => fidNumberOf(a) - fidNumberOf(b) || a.localeCompare(b));
+        let prevBand = null;
+        body.innerHTML = ((fidPrefixes[p] && fidPrefixes[p].name) ? `<div style="font-size:12px;color:var(--dim);margin-bottom:12px;">${escapeJobText(fidPrefixes[p].name)}</div>` : '') + fids.map(fid => {
+            const keys = groups.get(fid);
+            const band = fidBandLabel(fid);
+            const header = band !== prevBand ? `<div style="font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:0.5px;margin:${prevBand === null ? '0' : '14px'} 2px 8px;">${escapeJobText(band || 'Other')}</div>` : '';
+            prevBand = band;
+            const fccs = [...new Set(keys.flatMap(k => getKeyFccIds(k).filter(f => lookupFidForFcc(f) === fid)))];
+            const veh = [...new Set(keys.flatMap(k => (k.vehicles || []).map(v => v.make + ' ' + v.model)))];
+            const sub = [fccs.slice(0, 2).join(', ') + (fccs.length > 2 ? '…' : ''), veh.slice(0, 2).join(', ') + (veh.length > 2 ? ` +${veh.length - 2}` : '')].filter(Boolean).join(' • ');
+            return header + row(`fidStockPickFid('${jsArg(fid)}')`,
+                `<span style="color:var(--accent);font-family:monospace;">${escapeJobText(fid)}</span>`,
+                escapeJobText(sub), `${keys.length} key${keys.length === 1 ? '' : 's'} · ${stockTag(units(keys))}`);
+        }).join('') || '<div class="add-inv-placeholder">No FIDs under this prefix</div>';
+        return;
+    }
+
+    const fid = fidStock.fid;
+    const loc = fidStock.loc;
+    const keys = fidStock.order.map(findDbKey).filter(Boolean);
+    title.textContent = '📋 ' + fid + (fidBandLabel(fid) ? ' · ' + fidBandLabel(fid) : '');
+    const chip = (id, label) => {
+        const on = loc === id;
+        return `<button onclick="fidStockSetLoc('${jsArg(id)}')" style="padding:6px 12px;border-radius:16px;font-size:12px;cursor:pointer;border:1px solid ${on ? 'var(--accent)' : 'var(--border)'};background:${on ? 'rgba(0,212,255,0.15)' : 'var(--card)'};color:${on ? 'var(--accent)' : 'var(--text)'};">${escapeJobText(label)}</button>`;
+    };
+    const chips = hasStockLocations()
+        ? `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:12px;"><span style="font-size:11px;color:var(--dim);">− / + changes</span>${stockLocations.locations.map(l => chip(l.id, l.name)).join('')}</div>`
+        : '';
+    const stepBtn = 'width:38px;height:38px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:19px;cursor:pointer;';
+    body.innerHTML = chips + `<div style="font-size:12px;color:var(--dim);margin-bottom:10px;">${keys.length} key${keys.length === 1 ? '' : 's'} · ${stockTag(units(keys))}</div>` +
+        keys.map(key => {
+            const pn = String(key.pn);
+            const a = jsArg(pn), l = jsArg(loc);
+            const qty = invQtyAt(pn, loc);
+            const total = stockData[pn] || 0;
+            const kind = keyKindLabel(key, pn), logo = keyLogoLabel(key);
+            return `<div class="jf-card" style="${total > 0 ? 'border-color:var(--success);' : ''}">
+                <div style="min-width:0;flex:1;cursor:pointer;" onclick="openKey(${DB.indexOf(key)})">
+                    <div style="font-weight:700;font-size:16px;">${escapeJobText(pn)}${yearKeyPriceTag(pn)}${discontinuedBadge(pn)}</div>
+                    <div style="font-size:12px;color:var(--dim);">${escapeJobText([key.keyType || 'Unknown type', kind, logo].filter(Boolean).join(' • '))}</div>
+                    ${yearKeyButtonsHtml(key.buttons)}
+                    ${stockWhereHtml(pn)}
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                    <button onclick="invAdjust('${a}', '${l}', -1)" style="${stepBtn}">−</button>
+                    <button onclick="invSetCount('${a}', '${l}')" title="Type the count" style="min-width:40px;height:38px;background:none;border:1px dashed var(--border);border-radius:8px;font-weight:700;font-size:17px;cursor:pointer;color:${qty > 0 ? 'var(--success)' : 'var(--dim)'};">${qty}</button>
+                    <button onclick="invAdjust('${a}', '${l}', 1)" style="${stepBtn}">+</button>
+                </div>
+            </div>`;
+        }).join('');
 }
 
 // ===================== RECEIVE A DELIVERY =====================
