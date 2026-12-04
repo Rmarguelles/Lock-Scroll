@@ -64,6 +64,12 @@ numbers in the same commit:
   IDs can carry several FIDs. `getKeyPrimaryFid(key)` is the one it is filed
   and listed under (pinned via `key.primaryFidFcc`, else the FID in the key's
   own type group); `getKeyFids(key)` is all of them.
+- Lishi tools in the app are `MASTER_LISHI_TOOLS` + `lishiInventory` minus
+  `deletedLishiTools` (`lishiAllTools()`). Tools -> Lishi To Be Reviewed
+  (`lishiReviewPanel`) compares them with `LISHI_REFERENCE`, the Lishi
+  reference spreadsheet baked in by `tools/lishi_reference.py` (rerun it on a
+  new sheet; its `SAME_TOOL` map says which app names are the same tool).
+  Approve / remove answers live in the synced `lishiReviewDecisions` store.
 - Escape user text with `escapeJobText()` before injecting into innerHTML, and
   escape quotes (`.replace(/'/g, "\\'")`) inside inline onclick args.
 - AI agents (Grok, Claude, ChatGPT) read the data through `agent-bridge/`, an
