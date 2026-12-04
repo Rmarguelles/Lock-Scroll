@@ -27,6 +27,12 @@ numbers in the same commit:
   every panel; `homeOpen()` routes a tile and `goHome()` returns to it. The old
   bottom tab bar is still in the DOM but hidden. A panel opened from a tile
   closes back onto the home screen by itself.
+- The vehicle browser has two eras (`vehicleEra`): 1986 and newer, and the
+  antiques of 1940-1985 behind the Antiques button. Any new list in the
+  make -> model -> year chain filters with `vehicleInEra()` /
+  `vehicleEntryInEra()` / `yearInVehicleEra()`. The Ilco Guide screens are
+  gone; the `ilcoRef` / `ilcoReviewQueue` stores still load and sync so no
+  data is lost, and `parseIlcoReferenceText()` stays for Paste Vehicle List.
 - Jobs: both the vehicle-page flow (`saveJobComplete()`) and the Jobs page
   form (`saveJobForm()`, records carry `year`) write `jobHistory`. Money is
   `charge`, `partsCost`, `otherCost`, `net`; read them through

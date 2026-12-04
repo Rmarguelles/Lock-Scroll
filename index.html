@@ -4683,7 +4683,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v303</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v304</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -4809,11 +4809,11 @@
         <div style="position:relative;height:34px;margin-bottom:8px;">
             <button class="back-btn" style="position:absolute;left:0;top:50%;transform:translateY(-50%);" onclick="closeVehiclePanel()">←</button>
             <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;gap:6px;">
-                <button onclick="openAntiquePanel()" style="background:var(--accent);color:#000;border:none;border-radius:14px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">Antiques 1940-85</button>
-                <button onclick="openIlcoRefPanel()" style="background:var(--accent2);color:#000;border:none;border-radius:14px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">📗 Ilco Guide</button>
+                <button id="vehicleEraBtn" onclick="setVehicleEra(vehicleEra === 'antique' ? 'modern' : 'antique')" style="background:var(--accent);color:#000;border:none;border-radius:14px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">Antiques 1940-85</button>
+                <button id="vehicleAntiqueBookBtn" onclick="openAntiquePanel()" style="display:none;background:var(--bg);color:var(--accent2);border:1px solid var(--accent2);border-radius:14px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">📖 Reference book</button>
             </div>
         </div>
-        <div class="vehicle-title">🚗 Vehicle Lookup</div>
+        <div class="vehicle-title" id="vehiclePanelTitle">🚗 Vehicle Lookup</div>
         <div class="vehicle-filters">
             <select class="vehicle-filter-select" id="vehicleYearFilter" onchange="onYearFilterChange()">
                 <option value="">Year</option>
@@ -4893,52 +4893,6 @@
     </div>
 </div>
 
-<!-- Ilco Reference Paste Import Modal -->
-<div class="modal" id="ilcoImportModal" style="z-index:300;">
-    <div class="modal-content" style="max-width:480px;">
-        <div class="modal-title">📋 Paste Ilco Reference</div>
-        <div style="font-size:12px;color:var(--dim);margin-bottom:8px;line-height:1.5;">
-            One row per line, columns separated by <b>|</b> or a tab:<br>
-            <code style="color:var(--text);">Make | Model | Years | Application | Code Series | Key Blank | Substitutes</code><br>
-            A row with a <b>Key Blank</b> becomes a searchable key record (find it later by typing the blank). Later columns are optional; a make on its own line becomes a header for the rows under it.
-        </div>
-        <textarea id="ilcoImportText" class="modal-input" style="width:100%;min-height:140px;font-family:monospace;font-size:12px;box-sizing:border-box;" placeholder="Toyota Trucks, Vans, SUVs&#10;4 Runner | 1999-2002 | All | 10001-15000 | TOY43-GTK | EK3-TOY43&#10;4 Runner | 1996-1998 | All | 10001-15000 | X217/TR47 | X225/B80&#10;Toyota | Camry | 1992-1996 | All | 00001-30000 | X217/TR47"></textarea>
-        <div id="ilcoImportPreview" style="margin-top:8px;max-height:180px;overflow-y:auto;"></div>
-        <div class="modal-btns">
-            <button class="modal-btn secondary" onclick="closeIlcoImportModal()">Cancel</button>
-            <button class="modal-btn secondary" onclick="previewIlcoImport()">Preview</button>
-            <button class="modal-btn primary" onclick="importIlcoReference()">Import</button>
-        </div>
-    </div>
-</div>
-
-<!-- Ilco Key Reference (modern guide) — separate from the antique classic-car book -->
-<div class="vehicle-panel" id="ilcoRefPanel" style="z-index:250;">
-    <div class="vehicle-header">
-        <button class="back-btn" onclick="closeIlcoRefPanel()">←</button>
-        <div class="vehicle-title">📗 Ilco Key Reference</div>
-        <input type="text" id="ilcoRefSearch" placeholder="Search key blank (e.g. TR33), make, model..." oninput="renderIlcoRefList()" style="width:100%;margin-top:8px;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;box-sizing:border-box;">
-        <div style="display:flex;gap:8px;margin-top:8px;">
-            <button onclick="openIlcoImportModal()" style="flex:1;padding:10px;background:var(--bg);border:1px dashed var(--accent);border-radius:8px;color:var(--accent);font-size:13px;cursor:pointer;">📋 Paste Reference</button>
-            <button onclick="openIlcoReviewPanel()" style="flex:1;padding:10px;background:var(--bg);border:1px dashed var(--accent2);border-radius:8px;color:var(--accent2);font-size:13px;cursor:pointer;">📥 Import Review</button>
-        </div>
-    </div>
-    <div class="vehicle-list" id="ilcoRefList"></div>
-</div>
-
-<!-- Ilco Import Review: unmatched entries + FCC pairing -->
-<div class="vehicle-panel" id="ilcoReviewPanel" style="z-index:254;">
-    <div class="vehicle-header">
-        <button class="back-btn" onclick="closeIlcoReviewPanel()">←</button>
-        <div class="vehicle-title">📥 Ilco Import Review</div>
-        <div style="display:flex;gap:8px;margin-top:8px;">
-            <button id="ilcoTabQueueBtn" onclick="switchIlcoReviewTab('queue')" style="flex:1;padding:10px;border:1px solid var(--accent);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">Unmatched</button>
-            <button id="ilcoTabFccBtn" onclick="switchIlcoReviewTab('fcc')" style="flex:1;padding:10px;border:1px solid var(--accent);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">Pair FCC IDs</button>
-        </div>
-    </div>
-    <div class="vehicle-list" id="ilcoReviewList"></div>
-</div>
-
 <!-- Autel iKey Review: Autel's North America list against the app's keys -->
 <div class="vehicle-panel" id="autelIKeyReviewPanel" style="z-index:254;">
     <div class="vehicle-header">
@@ -4953,31 +4907,6 @@
     <div class="vehicle-list" id="autelIKeyReviewList"></div>
 </div>
 
-<!-- Ilco Review Edit / Attach Modal -->
-<div class="modal" id="ilcoReviewEditModal" style="z-index:300;">
-    <div class="modal-content" style="max-width:440px;">
-        <div class="modal-title">Review Entry</div>
-        <div class="modal-input-group"><label>Make</label><input type="text" class="modal-input" id="ilcoRevMake"></div>
-        <div class="modal-input-group"><label>Model</label><input type="text" class="modal-input" id="ilcoRevModel"></div>
-        <div class="modal-input-group"><label>Years <span style="color:var(--dim);font-size:11px;">(e.g. 2019-2020)</span></label><input type="text" class="modal-input" id="ilcoRevYears"></div>
-        <div class="modal-input-group"><label>Application</label><input type="text" class="modal-input" id="ilcoRevApp"></div>
-        <div class="modal-input-group"><label>Code Series <span style="color:var(--dim);font-size:11px;">(comma = separate series)</span></label><input type="text" class="modal-input" id="ilcoRevSeries"></div>
-        <div class="modal-input-group"><label>Key Blank / PNs <span style="color:var(--dim);font-size:11px;">("/" separates names)</span></label><input type="text" class="modal-input" id="ilcoRevBlank"></div>
-        <div class="modal-input-group" style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="ilcoRevProx" style="width:auto;"><label for="ilcoRevProx" style="margin:0;">Proximity key</label></div>
-        <div class="modal-input-group"><label>Attach to existing key <span style="color:var(--dim);font-size:11px;">(type its PN)</span></label>
-            <div style="display:flex;gap:8px;">
-                <input type="text" class="modal-input" id="ilcoRevAttachPn" placeholder="e.g. B111" style="flex:1;">
-                <button class="modal-btn primary" onclick="attachIlcoReviewEntry()" style="white-space:nowrap;">Attach</button>
-            </div>
-        </div>
-        <div class="modal-btns">
-            <button class="modal-btn secondary" onclick="dismissIlcoReviewEntry(ilcoReviewEditingId)" style="background:#5a1f1f;color:#fff;">Discard</button>
-            <button class="modal-btn secondary" onclick="closeIlcoReviewEdit()">Cancel</button>
-            <button class="modal-btn secondary" onclick="saveIlcoReviewEdit()">Save</button>
-            <button class="modal-btn primary" onclick="createKeyFromIlcoReview()">Create Key</button>
-        </div>
-    </div>
-</div>
 
 <!-- Vehicle Models Panel - After selecting make -->
 <div class="vehicle-panel" id="vehicleModelsPanel" style="z-index:205;">
@@ -5501,7 +5430,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v303</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v304</p>
         </div>
 
         <div class="settings-section">
@@ -5513,7 +5442,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v303<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v304<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -20533,10 +20462,6 @@ function goHome() {
     document.getElementById('antiqueModelsPanel').classList.remove('on');
     document.getElementById('antiqueDetailPanel').classList.remove('on');
     document.getElementById('antiqueInventoryPanel').classList.remove('on');
-    document.getElementById('ilcoImportModal').classList.remove('on');
-    document.getElementById('ilcoReviewPanel').classList.remove('on');
-    document.getElementById('ilcoReviewEditModal').classList.remove('on');
-    document.getElementById('ilcoRefPanel').classList.remove('on');
     document.getElementById('autelIKeyReviewPanel').classList.remove('on');
     // Close tools panels
     document.getElementById('toolsPanel').classList.remove('on');
@@ -22641,8 +22566,7 @@ let cameFromVehicle = null; // Stores the vehicle key if we came from vehicle de
 let currentViewingVehicleKey = null; // Current vehicle being viewed in detail
 
 function openVehiclePanel() {
-    populateVehicleDropdowns();
-    renderVehicleMakeList();
+    setVehicleEra('modern');
     document.getElementById('vehiclePanel').classList.add('on');
 }
 
@@ -22781,20 +22705,6 @@ function syncAntiqueReferenceToKeys(onlyBlanks) {
         mergedProp: 'antiqueBlanksMerged',
         notesTag: 'ILCO antique',
         notesText: 'From ILCO antique key blank reference (1940-1985).'
-    });
-}
-
-// Same sync for the MODERN Ilco key reference guide — separate flags so these
-// keys never show up in the antique book or Antique Key Inventory features.
-function syncIlcoRefToKeys(onlyBlanks) {
-    let rows = ilcoRef.filter(r => r.blank && String(r.blank).trim());
-    if (onlyBlanks) rows = rows.filter(r => onlyBlanks.has(String(r.blank).trim().replace(/\//g, '-')));
-    return syncBlankRowsToKeys(rows, {
-        generatedFlag: 'ilcoImported',
-        blankProp: 'ilcoBlank',
-        mergedProp: 'ilcoBlanksMerged',
-        notesTag: 'ILCO key reference guide',
-        notesText: 'From ILCO key reference guide.'
     });
 }
 
@@ -25622,171 +25532,6 @@ function attachIlcoCodeSeriesToKeys(rows) {
     return dirtyBasePNs.size + dirtyCustom.size;
 }
 
-function openIlcoImportModal() {
-    document.getElementById('ilcoImportText').value = '';
-    document.getElementById('ilcoImportPreview').innerHTML = '';
-    document.getElementById('ilcoImportModal').classList.add('on');
-}
-
-function closeIlcoImportModal() {
-    document.getElementById('ilcoImportModal').classList.remove('on');
-}
-
-// The import "sorting funnel", made visible before anything is committed:
-// each row is checked against the EXISTING database — does the make exist,
-// does the model exist under that make, and does the key blank resolve to a
-// key already in the DB (via every name it's known by)? Rows that would
-// create anything new are flagged so clean data stays clean.
-function previewIlcoImport() {
-    const { rows, failed } = parseIlcoReferenceText(document.getElementById('ilcoImportText').value);
-    const el = document.getElementById('ilcoImportPreview');
-    if (!rows.length) {
-        el.innerHTML = `<div style="color:var(--dim);padding:8px 0;font-size:12px;">No rows recognized. Use: <b>Make | Model | Years | Application | Code Series | Key Blank</b></div>`;
-        return;
-    }
-
-    // Existing make/model universe (same sources the importer snaps to)
-    const makes = new Set();
-    const modelsByMake = {};
-    const addMM = (mk, md) => {
-        if (!mk) return;
-        const k = mk.toLowerCase();
-        makes.add(k);
-        (modelsByMake[k] = modelsByMake[k] || new Set());
-        if (md) modelsByMake[k].add(md.toLowerCase());
-    };
-    DB.forEach(k => (k.vehicles || []).forEach(v => addMM(v.make, v.model)));
-    customVehicles.forEach(v => addMM(v.make, v.model));
-
-    let matchedKeys = 0, newKeys = 0, alreadyListed = 0;
-    const newMakes = new Set(), newModels = new Set();
-    const verdicts = rows.map(r => {
-        const mkKnown = makes.has(r.make.toLowerCase());
-        const mdKnown = mkKnown && (modelsByMake[r.make.toLowerCase()] || new Set()).has(r.model.toLowerCase());
-        if (!mkKnown) newMakes.add(r.make);
-        else if (!mdKnown) newModels.add(r.make + ' ' + r.model);
-        let keyBadge = '';
-        if (r.blank) {
-            const hits = findKeysByAnyName(splitAntiqueBlankNames(r.blank));
-            if (hits.length > 0) {
-                matchedKeys++;
-                const key = DB[hits[0]];
-                // Deeper check: does this key ALREADY list this vehicle with
-                // overlapping years? Then importing changes nothing — no
-                // double entries.
-                const dup = (key.vehicles || []).some(v => v.make && v.model
-                    && v.make.toLowerCase() === r.make.toLowerCase()
-                    && v.model.toLowerCase() === r.model.toLowerCase()
-                    && (parseInt(v.startYear) || 0) <= (r.endYear || r.startYear || 9999)
-                    && (parseInt(v.endYear) || parseInt(v.startYear) || 9999) >= (r.startYear || 0));
-                if (dup) alreadyListed++;
-                keyBadge = `<span style="color:var(--accent);">→ ${escapeJobText(String(key.pn))}</span>`
-                    + (dup ? ' <span style="color:#2ec27e;font-size:10px;">✓ already listed</span>'
-                           : ' <span style="color:var(--dim);font-size:10px;">+ adds vehicle</span>');
-            } else {
-                newKeys++;
-                keyBadge = `<span style="color:#e5a50a;">→ review list</span>`;
-            }
-        }
-        return { r, mkKnown, mdKnown, keyBadge };
-    });
-
-    const line = v => `<div style="font-size:12px;padding:3px 0;border-bottom:1px solid var(--border);">`
-        + `<span style="${v.mkKnown ? '' : 'color:#e5a50a;'}">${escapeJobText(v.r.make)}</span> — `
-        + `<span style="${v.mkKnown && !v.mdKnown ? 'color:#e5a50a;' : ''}">${escapeJobText(v.r.model)}</span>`
-        + ` — ${v.r.startYear}${v.r.endYear && v.r.endYear !== v.r.startYear ? '-' + v.r.endYear : ''}`
-        + `${v.r.application ? ' — ' + escapeJobText(v.r.application) : ''}`
-        + `${v.r.codeSeries ? ' — CS ' + escapeJobText(v.r.codeSeries) : ''}`
-        + `${v.r.blank ? ' — <b>' + escapeJobText(v.r.blank) + '</b> ' + v.keyBadge : ''}`
-        + `${v.r.keyType === 'Prox' ? ' <span style="color:var(--accent2);font-size:10px;">PROX</span>' : ''}</div>`;
-
-    const warn = [];
-    if (newMakes.size) warn.push(`<div style="color:#e5a50a;font-size:11px;margin-top:4px;">⚠ New makes: ${escapeJobText(Array.from(newMakes).join(', '))}</div>`);
-    if (newModels.size) warn.push(`<div style="color:#e5a50a;font-size:11px;margin-top:2px;">⚠ New models: ${escapeJobText(Array.from(newModels).slice(0, 10).join(', '))}${newModels.size > 10 ? ` …and ${newModels.size - 10} more` : ''}</div>`);
-
-    const shown = verdicts.slice(0, 12).map(line).join('');
-    el.innerHTML = `<div style="margin-bottom:6px;color:var(--accent);font-weight:600;font-size:12px;">`
-        + `${rows.length} row${rows.length !== 1 ? 's' : ''} · ${matchedKeys} match existing keys`
-        + `${alreadyListed ? ` (${alreadyListed} already listed)` : ''}`
-        + ` · ${newKeys} to review list`
-        + `${failed.length ? ` · ${failed.length} skipped` : ''}</div>`
-        + warn.join('')
-        + shown
-        + (rows.length > 12 ? `<div style="color:var(--dim);font-size:11px;margin-top:4px;">…and ${rows.length - 12} more</div>` : '');
-}
-
-function importIlcoReference() {
-    const { rows, failed } = parseIlcoReferenceText(document.getElementById('ilcoImportText').value);
-    if (!rows.length) {
-        toast('No rows recognized — use "Make | Model | Years | Application | Code Series"');
-        return;
-    }
-
-    // Dedupe against reference rows AND queue entries already present
-    const sigOf = r => [r.make, r.model, r.years, r.application, r.codeSeries, r.blank || '', r.keyType || ''].join('|').toLowerCase();
-    const seen = new Set(ilcoRef.map(sigOf));
-    ilcoReviewQueue.forEach(q => seen.add(sigOf(q)));
-
-    let added = 0, queued = 0;
-    const importedBlanks = new Set(); // normalized MATCHED blanks from THIS import
-    const acceptedRows = [];
-    rows.forEach(r => {
-        const sig = sigOf(r);
-        if (seen.has(sig)) return;
-        seen.add(sig);
-
-        // The funnel gate: a blank that doesn't resolve to ANY existing key
-        // goes to the review queue for manual pairing — it never auto-creates
-        // a key, so the clean database stays clean.
-        const matched = r.blank && findKeysByAnyName(splitAntiqueBlankNames(r.blank)).length > 0;
-        if (r.blank && !matched) {
-            ilcoReviewQueue.push({
-                _id: 'q' + (++ilcoReviewSeq),
-                make: r.make, model: r.model, years: r.years,
-                startYear: r.startYear, endYear: r.endYear,
-                application: r.application, codeSeries: r.codeSeries,
-                blank: r.blank, keyType: r.keyType || ''
-            });
-            queued++;
-            return;
-        }
-
-        ilcoRef.push({
-            _id: 'm' + (++ilcoRefSeq),
-            make: r.make, model: r.model, years: r.years,
-            startYear: r.startYear, endYear: r.endYear,
-            application: r.application, codeSeries: r.codeSeries,
-            blank: r.blank || '', keyType: r.keyType || '', source: 'ilco-import'
-        });
-        acceptedRows.push(r);
-        added++;
-        if (r.blank) importedBlanks.add(String(r.blank).trim().replace(/\//g, '-'));
-    });
-    saveIlcoRef();
-    if (queued > 0) saveIlcoReviewQueue();
-
-    // Matched blanks attach their vehicles/aliases to the existing keys via
-    // the blank-driven sync (scoped to this import). Rows without a blank
-    // still enrich any key whose vehicles already match.
-    let syncUpdated = 0;
-    if (importedBlanks.size > 0) {
-        const stats = syncIlcoRefToKeys(importedBlanks);
-        if (stats) syncUpdated = stats.updated || 0;
-        buildFilters();
-        applyFilters();
-        const totalEl = document.getElementById('totalCount');
-        if (totalEl) totalEl.textContent = DB.length;
-    }
-    const enriched = attachIlcoCodeSeriesToKeys(acceptedRows);
-    triggerAutoSync();
-    closeIlcoImportModal();
-    if (document.getElementById('ilcoRefPanel').classList.contains('on')) renderIlcoRefList();
-
-    toast(`${added} row${added !== 1 ? 's' : ''} imported · ${syncUpdated} key${syncUpdated !== 1 ? 's' : ''} updated · ${enriched} enriched`
-        + (queued ? ` · ${queued} to review` : '')
-        + (failed.length ? ` · ${failed.length} skipped` : ''));
-}
-
 // ===================== ILCO IMPORT REVIEW QUEUE =====================
 // Rows whose key blank matched nothing in the database wait here for manual
 // review: edit any field, attach to an existing key by PN, approve as a new
@@ -25800,7 +25545,6 @@ let ilcoReviewSeq = 0;
 // from the antique (classic car, 1940-1985) book's antiqueCustom store.
 let ilcoRef = [];
 let ilcoRefSeq = 0;
-let ilcoRefSelectedMake = null;
 
 function saveIlcoRef() {
     saveToIndexedDB('ilcoRef', ilcoRef);
@@ -25835,96 +25579,6 @@ function migrateIlcoRowsOutOfAntique() {
     console.log(`Migrated ${moved.length} Ilco guide rows out of the antique book`);
 }
 
-function openIlcoRefPanel() {
-    ilcoRefSelectedMake = null;
-    renderIlcoRefList();
-    document.getElementById('ilcoRefPanel').classList.add('on');
-}
-
-function closeIlcoRefPanel() {
-    document.getElementById('ilcoRefPanel').classList.remove('on');
-    document.getElementById('ilcoImportModal').classList.remove('on');
-    document.getElementById('ilcoReviewPanel').classList.remove('on');
-    document.getElementById('ilcoReviewEditModal').classList.remove('on');
-}
-
-function selectIlcoRefMake(make) {
-    ilcoRefSelectedMake = make;
-    renderIlcoRefList();
-}
-
-function renderIlcoRefList() {
-    const el = document.getElementById('ilcoRefList');
-    if (!el) return;
-    const q = (document.getElementById('ilcoRefSearch')?.value || '').trim().toLowerCase();
-    if (q) {
-        // Blank-name matches first (typing "TR33" finds X137/TR33 but ranks
-        // it above rows that merely contain the text somewhere)
-        const nameHit = r => String(r.blank || '').split('/').some(p => p.trim().toLowerCase() === q);
-        const textHit = r => [r.make, r.model, r.blank, r.codeSeries].join(' ').toLowerCase().includes(q);
-        const exact = ilcoRef.filter(nameHit);
-        const rest = ilcoRef.filter(r => !nameHit(r) && textHit(r));
-        const hits = exact.concat(rest);
-        if (hits.length === 0) {
-            el.innerHTML = `<div style="padding:32px 16px;text-align:center;color:var(--dim);font-size:14px;">No guide entries reference "${escapeJobText(q)}".</div>`;
-            return;
-        }
-        el.innerHTML = `<div style="padding:8px 12px;color:var(--accent);font-size:12px;font-weight:600;">${hits.length} entr${hits.length !== 1 ? 'ies' : 'y'} reference "${escapeJobText(q)}"${exact.length ? ` (${exact.length} exact)` : ''}</div>`
-            + hits.map(r => `
-            <div class="vehicle-card">
-                <div class="vehicle-card-header">
-                    <div class="vehicle-card-title">${escapeJobText(r.make)} ${escapeJobText(r.model || '')} ${escapeJobText(r.years || '')}</div>
-                    ${r.keyType === 'Prox' ? '<span style="color:var(--accent2);font-size:10px;">PROX</span>' : ''}
-                </div>
-                <div style="font-size:12px;color:var(--dim);margin:2px 0;">
-                    ${r.application ? escapeJobText(r.application) + ' · ' : ''}${r.codeSeries ? 'CS ' + escapeJobText(r.codeSeries) + ' · ' : ''}<b style="color:var(--text);">${escapeJobText(r.blank || '')}</b>
-                </div>
-            </div>`).join('');
-        return;
-    }
-    if (ilcoRef.length === 0) {
-        el.innerHTML = `<div style="padding:32px 16px;text-align:center;color:var(--dim);font-size:14px;">No Ilco guide entries yet — use Paste Ilco Reference to import.</div>`;
-        return;
-    }
-    if (!ilcoRefSelectedMake) {
-        const byMake = {};
-        ilcoRef.forEach(r => { (byMake[r.make] = byMake[r.make] || []).push(r); });
-        el.innerHTML = Object.keys(byMake).sort((a, b) => a.localeCompare(b)).map(make => `
-            <div class="vehicle-card" onclick="selectIlcoRefMake('${make.replace(/'/g, "\\'")}')">
-                <div class="vehicle-card-header">
-                    <div class="vehicle-card-title">${escapeJobText(make)}</div>
-                    <span style="color:var(--dim);font-size:12px;">${byMake[make].length} entr${byMake[make].length !== 1 ? 'ies' : 'y'}</span>
-                </div>
-            </div>`).join('');
-        return;
-    }
-    const entries = ilcoRef.filter(r => r.make === ilcoRefSelectedMake)
-        .sort((a, b) => (a.model || '').localeCompare(b.model || '') || (b.startYear || 0) - (a.startYear || 0));
-    el.innerHTML = `
-        <div class="vehicle-card" onclick="selectIlcoRefMake(null)">
-            <div class="vehicle-card-title" style="color:var(--accent);">← All Makes</div>
-        </div>` + entries.map(r => `
-        <div class="vehicle-card">
-            <div class="vehicle-card-header">
-                <div class="vehicle-card-title">${escapeJobText(r.model || '')} ${escapeJobText(r.years || '')}</div>
-                ${r.keyType === 'Prox' ? '<span style="color:var(--accent2);font-size:10px;">PROX</span>' : ''}
-            </div>
-            <div style="font-size:12px;color:var(--dim);margin:2px 0 6px;">
-                ${r.application ? escapeJobText(r.application) + ' · ' : ''}${r.codeSeries ? 'CS ' + escapeJobText(r.codeSeries) + ' · ' : ''}<b style="color:var(--text);">${escapeJobText(r.blank || '')}</b>
-            </div>
-            <button onclick="deleteIlcoRefEntry('${r._id}')" style="padding:6px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--dim);font-size:11px;cursor:pointer;">🗑 Remove</button>
-        </div>`).join('');
-}
-
-function deleteIlcoRefEntry(id) {
-    if (!confirm('Remove this reference entry? (Keys already created/enriched are not changed.)')) return;
-    ilcoRef = ilcoRef.filter(r => r._id !== id);
-    saveIlcoRef();
-    renderIlcoRefList();
-    toast('Reference entry removed');
-}
-let ilcoReviewTab = 'queue';
-let ilcoReviewEditingId = null;
 
 function saveIlcoReviewQueue() {
     saveToIndexedDB('ilcoReviewQueue', ilcoReviewQueue);
@@ -25943,271 +25597,47 @@ async function loadIlcoReviewQueue() {
     }
 }
 
-function openIlcoReviewPanel() {
-    ilcoReviewTab = 'queue';
-    renderIlcoReviewPanel();
-    document.getElementById('ilcoReviewPanel').classList.add('on');
+// ===================== VEHICLE ERAS =====================
+// The vehicle list is split in two: 1986 and newer, and the antiques of
+// 1940-1985 behind the Antiques button. A year range that crosses 1985 shows
+// in both, each side listing only its own years. A range with no years ("All
+// years") goes with the antiques when its key is an antique key.
+let vehicleEra = 'modern';   // 'modern' | 'antique'
+
+function vehicleInEra(v, key) {
+    const start = parseInt(v.startYear) || 0;
+    if (!(start > 0)) return (vehicleEra === 'antique') === !!(key && isAntiqueKey(key));
+    return vehicleEra === 'antique' ? start <= FID_ANTIQUE_LAST_YEAR : (parseInt(v.endYear) || start) > FID_ANTIQUE_LAST_YEAR;
 }
 
-function closeIlcoReviewPanel() {
-    document.getElementById('ilcoReviewPanel').classList.remove('on');
-    document.getElementById('ilcoReviewEditModal').classList.remove('on');
+// The same test for a year-range entry from getUniqueVehicles()
+function vehicleEntryInEra(v) {
+    if (!isAllYearsEntry(v)) return vehicleInEra(v);
+    return (vehicleEra === 'antique') === (v.keys.length > 0 && v.keys.every(isAntiqueKey));
 }
 
-function switchIlcoReviewTab(tab) {
-    ilcoReviewTab = tab;
-    renderIlcoReviewPanel();
+function yearInVehicleEra(year) {
+    return year === 'all' || (vehicleEra === 'antique' ? year <= FID_ANTIQUE_LAST_YEAR : year > FID_ANTIQUE_LAST_YEAR);
 }
 
-function renderIlcoReviewPanel() {
-    const qBtn = document.getElementById('ilcoTabQueueBtn');
-    const fBtn = document.getElementById('ilcoTabFccBtn');
-    if (qBtn) {
-        qBtn.style.background = ilcoReviewTab === 'queue' ? 'var(--accent)' : 'var(--bg)';
-        qBtn.style.color = ilcoReviewTab === 'queue' ? '#000' : 'var(--accent)';
-        qBtn.textContent = `Unmatched (${ilcoReviewQueue.length})`;
-    }
-    if (fBtn) {
-        fBtn.style.background = ilcoReviewTab === 'fcc' ? 'var(--accent)' : 'var(--bg)';
-        fBtn.style.color = ilcoReviewTab === 'fcc' ? '#000' : 'var(--accent)';
-        fBtn.textContent = `Pair FCC IDs (${getIlcoFccPairable().length})`;
-    }
-    if (ilcoReviewTab === 'queue') renderIlcoReviewList();
-    else renderIlcoFccList();
-}
-
-function renderIlcoReviewList() {
-    const el = document.getElementById('ilcoReviewList');
-    if (ilcoReviewQueue.length === 0) {
-        el.innerHTML = `<div style="padding:32px 16px;text-align:center;color:var(--dim);font-size:14px;">No unmatched entries — everything paired to existing keys.</div>`;
-        return;
-    }
-    el.innerHTML = ilcoReviewQueue.map(q => `
-        <div class="vehicle-card">
-            <div class="vehicle-card-header">
-                <div class="vehicle-card-title">${escapeJobText(q.make)} ${escapeJobText(q.model)} ${escapeJobText(q.years || '')}</div>
-                ${q.keyType === 'Prox' ? '<span style="color:var(--accent2);font-size:10px;">PROX</span>' : ''}
-            </div>
-            <div style="font-size:12px;color:var(--dim);margin:2px 0 8px;">
-                ${q.application ? escapeJobText(q.application) + ' · ' : ''}${q.codeSeries ? 'CS ' + escapeJobText(q.codeSeries) + ' · ' : ''}<b style="color:var(--text);">${escapeJobText(q.blank)}</b>
-            </div>
-            <div style="display:flex;gap:8px;">
-                <button onclick="openIlcoReviewEdit('${q._id}')" style="flex:1;padding:8px;background:var(--bg);border:1px solid var(--accent);border-radius:6px;color:var(--accent);font-size:12px;cursor:pointer;">✎ Review / Attach</button>
-                <button onclick="dismissIlcoReviewEntry('${q._id}')" style="padding:8px 12px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--dim);font-size:12px;cursor:pointer;">🗑</button>
-            </div>
-        </div>`).join('');
-}
-
-// Imported keys still carrying their PN as an FCC stand-in (no real FCC ID)
-function getIlcoFccPairable() {
-    const out = [];
-    DB.forEach((k, i) => {
-        if (!k.isCustom || !k.ilcoImported) return;
-        if (!k.fccid || String(k.fccid) === String(k.pn)) out.push(i);
-    });
-    return out;
-}
-
-function renderIlcoFccList() {
-    const el = document.getElementById('ilcoReviewList');
-    const idxs = getIlcoFccPairable();
-    if (idxs.length === 0) {
-        el.innerHTML = `<div style="padding:32px 16px;text-align:center;color:var(--dim);font-size:14px;">No imported keys are missing an FCC ID.</div>`;
-        return;
-    }
-    el.innerHTML = idxs.map(ki => {
-        const k = DB[ki];
-        const v = (k.vehicles || [])[0];
-        return `
-        <div class="vehicle-card">
-            <div class="vehicle-card-header">
-                <div class="vehicle-card-title">${escapeJobText(String(k.pn))}</div>
-                <span style="color:var(--dim);font-size:11px;">${escapeJobText(k.keyType || '')}</span>
-            </div>
-            <div style="font-size:12px;color:var(--dim);margin:2px 0 8px;">
-                ${v ? escapeJobText(`${v.make} ${v.model} ${v.startYear}-${v.endYear}`) : 'no vehicles'}
-                ${(k.vehicles || []).length > 1 ? ` +${k.vehicles.length - 1} more` : ''}
-            </div>
-            <div style="display:flex;gap:8px;">
-                <input id="ilcoFccInput_${ki}" placeholder="FCC ID..." style="flex:1;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;box-sizing:border-box;">
-                <button onclick="saveIlcoFccPair(${ki})" style="padding:8px 14px;background:var(--bg);border:1px solid var(--accent);border-radius:6px;color:var(--accent);font-size:12px;cursor:pointer;">Pair</button>
-            </div>
-        </div>`;
-    }).join('');
-}
-
-function saveIlcoFccPair(ki) {
-    const input = document.getElementById('ilcoFccInput_' + ki);
-    const val = (input && input.value || '').trim();
-    if (!val) { toast('Enter an FCC ID first'); return; }
-    const key = DB[ki];
-    key.fccid = val;
-    const ck = customKeys.findIndex(k => String(k.pn) === String(key.pn));
-    if (ck >= 0) {
-        customKeys[ck].fccid = val;
-        customKeys[ck].lastEdited = new Date().toISOString();
-    }
-    saveCustomKeys();
-    toast(`${key.pn} paired to FCC ${val}`);
-    renderIlcoReviewPanel();
-}
-
-// ---- Review edit modal ----
-function openIlcoReviewEdit(id) {
-    const q = ilcoReviewQueue.find(e => e._id === id);
-    if (!q) return;
-    ilcoReviewEditingId = id;
-    document.getElementById('ilcoRevMake').value = q.make || '';
-    document.getElementById('ilcoRevModel').value = q.model || '';
-    document.getElementById('ilcoRevYears').value = q.years || '';
-    document.getElementById('ilcoRevApp').value = q.application || '';
-    document.getElementById('ilcoRevSeries').value = q.codeSeries || '';
-    document.getElementById('ilcoRevBlank').value = q.blank || '';
-    document.getElementById('ilcoRevProx').checked = q.keyType === 'Prox';
-    document.getElementById('ilcoRevAttachPn').value = '';
-    document.getElementById('ilcoReviewEditModal').classList.add('on');
-}
-
-function closeIlcoReviewEdit() {
-    document.getElementById('ilcoReviewEditModal').classList.remove('on');
-    ilcoReviewEditingId = null;
-}
-
-// Read the modal fields back onto the queue entry (used by every action)
-function readIlcoReviewFields() {
-    const q = ilcoReviewQueue.find(e => e._id === ilcoReviewEditingId);
-    if (!q) return null;
-    q.make = document.getElementById('ilcoRevMake').value.trim();
-    q.model = document.getElementById('ilcoRevModel').value.trim();
-    q.years = document.getElementById('ilcoRevYears').value.trim();
-    const [sy, ey] = parseAntiqueYears(q.years);
-    q.startYear = sy; q.endYear = ey;
-    q.application = document.getElementById('ilcoRevApp').value.trim();
-    q.codeSeries = document.getElementById('ilcoRevSeries').value.trim();
-    q.blank = document.getElementById('ilcoRevBlank').value.trim();
-    q.keyType = document.getElementById('ilcoRevProx').checked ? 'Prox' : '';
-    return q;
-}
-
-function saveIlcoReviewEdit() {
-    const q = readIlcoReviewFields();
-    if (!q) return;
-    saveIlcoReviewQueue();
-    closeIlcoReviewEdit();
-    renderIlcoReviewPanel();
-    toast('Entry updated');
-}
-
-function dismissIlcoReviewEntry(id) {
-    if (!confirm('Discard this entry? It will not be imported.')) return;
-    ilcoReviewQueue = ilcoReviewQueue.filter(e => e._id !== id);
-    saveIlcoReviewQueue();
-    closeIlcoReviewEdit();
-    renderIlcoReviewPanel();
-    toast('Entry discarded');
-}
-
-// Record an accepted entry in the reference book (shared by attach + create)
-function ilcoReviewToReferenceRow(q) {
-    ilcoRef.push({
-        _id: 'm' + (++ilcoRefSeq),
-        make: q.make, model: q.model, years: q.years,
-        startYear: q.startYear, endYear: q.endYear,
-        application: q.application, codeSeries: q.codeSeries,
-        blank: q.blank, keyType: q.keyType || '', source: 'ilco-import'
-    });
-    saveIlcoRef();
-}
-
-// Attach the entry's vehicle, code series, and blank names to a key the user
-// picked by PN.
-function attachIlcoReviewEntry() {
-    const q = readIlcoReviewFields();
-    if (!q) return;
-    const pnQuery = document.getElementById('ilcoRevAttachPn').value.trim();
-    if (!pnQuery) { toast('Type the PN of the key to attach to'); return; }
-
-    let idxs = findKeysByAnyName([pnQuery]);
-    if (idxs.length === 0) {
-        const ql = pnQuery.toLowerCase();
-        idxs = [];
-        DB.forEach((k, i) => { if (String(k.pn).toLowerCase().includes(ql)) idxs.push(i); });
-    }
-    if (idxs.length === 0) { toast(`No key found matching "${pnQuery}"`); return; }
-    const ki = idxs[0];
-    const key = DB[ki];
-
-    // Vehicle application
-    if (!Array.isArray(key.vehicles)) key.vehicles = [];
-    const sy = q.startYear || 0, ey = q.endYear || q.startYear || 0;
-    let veh = key.vehicles.find(v => v.make === q.make && v.model === q.model
-        && (parseInt(v.startYear) || 0) === sy && (parseInt(v.endYear) || 0) === ey);
-    if (!veh) {
-        veh = { make: q.make, model: q.model, startYear: sy, endYear: ey };
-        key.vehicles.push(veh);
-    }
-    String(q.codeSeries || '').split(',').map(s => s.trim()).filter(Boolean)
-        .forEach(cs => addCodeSeriesToVehicle(veh, cs));
-    const roles = ilcoApplicationToRoles(q.application);
-    if (roles.length && !Array.isArray(veh.keyRoles)) veh.keyRoles = roles.slice();
-
-    // Blank names become searchable aliases on the key
-    const pnL = String(key.pn).toLowerCase();
-    const ilcoL = String(key.ilco || '').toLowerCase();
-    splitAntiqueBlankNames(q.blank).forEach(n => {
-        const nl = n.toLowerCase();
-        if (nl === pnL || nl === ilcoL) return;
-        if (!Array.isArray(key.mergedPNs)) key.mergedPNs = [];
-        if (!key.mergedPNs.some(p => String(p).toLowerCase() === nl)) key.mergedPNs.push(n);
-    });
-
-    // Persist through the right store for the key's kind
-    if (key.isCustom) {
-        const ck = customKeys.findIndex(k => String(k.pn) === String(key.pn));
-        if (ck >= 0) {
-            customKeys[ck].vehicles = key.vehicles;
-            customKeys[ck].mergedPNs = key.mergedPNs;
-            customKeys[ck].lastEdited = new Date().toISOString();
-        }
-        saveCustomKeys();
-    } else {
-        const orig = getOriginalCatalogPn(String(key.pn));
-        vehicleOverrides[orig] = key.vehicles;
-        saveVehicleOverrides();
-        const ov = keyInfoOverrides[orig] || {};
-        if (Array.isArray(key.mergedPNs) && key.mergedPNs.length > 0) ov.mergedPNs = key.mergedPNs;
-        keyInfoOverrides[orig] = ov;
-        saveKeyInfoOverrides();
-    }
-
-    ilcoReviewToReferenceRow(q);
-    ilcoReviewQueue = ilcoReviewQueue.filter(e => e._id !== q._id);
-    saveIlcoReviewQueue();
-    closeIlcoReviewEdit();
-    renderIlcoReviewPanel();
-    toast(`Attached to ${key.pn}`);
-}
-
-// Approve the entry as a brand-new key (explicit user action)
-function createKeyFromIlcoReview() {
-    const q = readIlcoReviewFields();
-    if (!q) return;
-    if (!q.blank) { toast('A key blank / PN is required to create a key'); return; }
-    ilcoReviewToReferenceRow(q);
-    const stats = syncIlcoRefToKeys(new Set([String(q.blank).trim().replace(/\//g, '-')]));
-    buildFilters();
-    applyFilters();
-    const totalEl = document.getElementById('totalCount');
-    if (totalEl) totalEl.textContent = DB.length;
-    ilcoReviewQueue = ilcoReviewQueue.filter(e => e._id !== q._id);
-    saveIlcoReviewQueue();
-    triggerAutoSync();
-    closeIlcoReviewEdit();
-    renderIlcoReviewPanel();
-    toast(stats && stats.created ? `Key ${q.blank.split('/')[0]} created` : 'Key updated from entry');
+function setVehicleEra(era) {
+    vehicleEra = era === 'antique' ? 'antique' : 'modern';
+    const antique = vehicleEra === 'antique';
+    document.getElementById('vehiclePanelTitle').textContent = antique ? '🚗 Antique Vehicles 1940–1985' : '🚗 Vehicle Lookup';
+    document.getElementById('vehicleEraBtn').textContent = antique ? '1986 & newer' : 'Antiques 1940-85';
+    document.getElementById('vehicleAntiqueBookBtn').style.display = antique ? '' : 'none';
+    populateVehicleDropdowns();
+    renderVehicleMakeList();
+    document.getElementById('vehiclePanel').scrollTop = 0;
 }
 
 function closeVehiclePanel() {
+    // Back from the antiques returns to the main vehicle list
+    if (vehicleEra === 'antique' && document.getElementById('vehiclePanel').classList.contains('on') &&
+        !document.getElementById('vehicleModelsPanel').classList.contains('on')) {
+        setVehicleEra('modern');
+        return;
+    }
     document.getElementById('vehiclePanel').classList.remove('on');
     document.getElementById('vehicleModelsPanel').classList.remove('on');
     document.getElementById('vehicleYearGridPanel').classList.remove('on');
@@ -26277,10 +25707,11 @@ function populateVehicleDropdowns() {
 
     DB.forEach(key => {
         (key.vehicles || []).forEach(v => {
+            if (!vehicleInEra(v, key)) return;
             if (v.make) makes.add(v.make);
             if (v.startYear) {
                 for (let y = v.startYear; y <= (v.endYear || v.startYear); y++) {
-                    years.add(y);
+                    if (yearInVehicleEra(y)) years.add(y);
                 }
             }
         });
@@ -26324,7 +25755,7 @@ function onMakeFilterChange() {
 
     DB.forEach(key => {
         (key.vehicles || []).forEach(v => {
-            if (v.make === selectedMake && v.model) {
+            if (v.make === selectedMake && v.model && vehicleInEra(v, key)) {
                 if (!yearFilter || (parseInt(yearFilter) >= v.startYear && parseInt(yearFilter) <= (v.endYear || v.startYear))) {
                     models.add(v.model);
                 }
@@ -26369,7 +25800,7 @@ function renderVehicleMakeList() {
 
     DB.forEach(key => {
         (key.vehicles || []).forEach(v => {
-            if (v.make) {
+            if (v.make && vehicleInEra(v, key)) {
                 // Apply year filter if set
                 if (yearFilter) {
                     const year = parseInt(yearFilter);
@@ -26408,7 +25839,7 @@ function renderVehicleMakeList() {
                 const year = parseInt(yearFilter);
                 return v.make === make && year >= v.startYear && year <= (v.endYear || v.startYear);
             });
-            if ((key.vehicles || []).some(v => v.make === make) && matchesYear && (stockData[key.pn] || 0) > 0) {
+            if ((key.vehicles || []).some(v => v.make === make && vehicleInEra(v, key)) && matchesYear && (stockData[key.pn] || 0) > 0) {
                 inStockCount++;
             }
         });
@@ -26448,7 +25879,7 @@ function renderVehicleModelsForMake(make) {
 
     DB.forEach(key => {
         (key.vehicles || []).forEach(v => {
-            if (v.make === make && v.model) {
+            if (v.make === make && v.model && vehicleInEra(v, key)) {
                 // Apply year filter if set
                 if (yearFilter) {
                     const year = parseInt(yearFilter);
@@ -26470,7 +25901,7 @@ function renderVehicleModelsForMake(make) {
 
     // Also include models from custom vehicles
     customVehicles.forEach(v => {
-        if (v.make === make && v.model) {
+        if (v.make === make && v.model && vehicleInEra(v)) {
             // Apply year filter if set
             if (yearFilter) {
                 const year = parseInt(yearFilter);
@@ -28816,7 +28247,7 @@ function vehicleEntryHasKeyType(v, keyType) {
 // the selected make/model under the year filter.
 function getVehicleKeyTypesInSelection(make, model) {
     const y = parseInt(document.getElementById('vehicleYearFilter').value) || 0;
-    const entries = getModelVehicleEntries(make, model).filter(v => !y || entryCoversYear(v, y));
+    const entries = getModelVehicleEntries(make, model).filter(v => vehicleEntryInEra(v) && (!y || entryCoversYear(v, y)));
     return ['Keyed Ignition', 'Proximity'].filter(t => entries.some(v => vehicleEntryHasKeyType(v, t)));
 }
 
@@ -28832,9 +28263,9 @@ function getVehicleYearsForType(make, model, keyType) {
         v.keys.forEach(k => { if (normalizeKeyType(k.keyType) === keyType) pns.add(String(k.pn)); });
     };
     getModelVehicleEntries(make, model).forEach(v => {
-        if (!vehicleEntryHasKeyType(v, keyType)) return;
+        if (!vehicleEntryHasKeyType(v, keyType) || !vehicleEntryInEra(v)) return;
         if (isAllYearsEntry(v)) { add('all', v); return; }
-        for (let y = Math.max(v.startYear, 1900); y <= Math.min(v.endYear || v.startYear, lastYear); y++) add(y, v);
+        for (let y = Math.max(v.startYear, 1900); y <= Math.min(v.endYear || v.startYear, lastYear); y++) { if (yearInVehicleEra(y)) add(y, v); }
     });
     return [...byYear.entries()]
         .map(([year, pns]) => ({ year, pns }))
@@ -29486,7 +28917,7 @@ function renderKeyTypesForModel(make, model) {
 
     DB.forEach(key => {
         (key.vehicles || []).forEach(v => {
-            if (v.make === make && v.model === model) {
+            if (v.make === make && v.model === model && vehicleInEra(v, key)) {
                 // Apply year filter if set
                 if (yearFilter) {
                     const year = parseInt(yearFilter);
