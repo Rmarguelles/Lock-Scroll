@@ -209,7 +209,7 @@ test('add_job: keys and test keys come off with the job; a duplicate job number 
 
   // Duplicate: queued above, and one already in the snapshot
   const dupQueued = await u.call('add_job', { ...job, requestId: 'job-2' });
-  assert.match(dupQueued.error, /Job 261204-01 already exists .*not applied yet.*update: true/);
+  assert.match(dupQueued.error, /Job 261204-01 already exists .*queued by an agent; the app has not carried it out yet.*update: true/);
   const dupSnap = await u.call('add_job', { ...job, jobNumber: '261201-01', date: '2026-12-01', requestId: 'job-3' });
   assert.match(dupSnap.error, /Job 261201-01 already exists/);
   assert.equal(u.writes().length, 1);
@@ -375,4 +375,16 @@ test('applied writes count until the snapshot includes them', () => {
   assert.equal(plan(SNAP, [rejected]).stock[0].before, 3);
   const queued = { ...applied, status: 'queued' };
   assert.equal(plan(SNAP, [queued]).stock[0].before, 1);
+});
+
+test('a duplicate job number says whether the agent job is queued or already in the app', () => {
+  const job = { jobNumber: '261205-99', date: '2026-12-05', vehicle: { year: 2002, make: 'Toyota', model: 'Camry' }, jobType: 'Add Key' };
+  const added = {
+    id: 'w_j', tool: 'add_job', status: 'applied',
+    input: { mode: 'create', job: { id: 'agent_w_j', jobNumber: '261205-99', date: '2026-12-05', year: 2002, make: 'Toyota', model: 'Camry', keysUsed: [], testKeys: [] } },
+    effects: { stock: [], testKeys: [] }, result: { effects: { stock: [], testKeys: [] } }
+  };
+  const dup = w => planWrite(buildState(SNAP, pendingWrites([w], SNAP)), 'add_job', job, { id: 'w_y' }).error;
+  assert.match(dup(added), /already exists .*added by an agent write the app has already carried out/);
+  assert.match(dup({ ...added, status: 'queued' }), /already exists .*queued by an agent; the app has not carried it out yet/);
 });
