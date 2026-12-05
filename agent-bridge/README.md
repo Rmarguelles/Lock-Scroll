@@ -203,9 +203,10 @@ below zero is filled first when stock is added back.
 | "No data yet" | Open the app, sign in, sync once |
 | "not valid or was revoked" | Make a new link in Settings → AI Agents |
 | The app says the cloud rules are not in place | Step 2 |
-| Old numbers | Agents see the last sync; sync the app |
+| Old numbers | Agents see the last sync; sync the app. A write the app has just carried out can take about 20 seconds to show |
 | A write stays `queued` | Open the app on a signed-in device; it applies queued writes within seconds |
 | A write was `rejected` | `list_writes` or Agent activity says why; nothing was changed |
+| `snapshot_info` lists write tools the agent cannot call | The agent app kept the tool list it fetched when the connector was added. Remove the connector and add it again with the same link, then start a new chat |
 
 ## Development
 

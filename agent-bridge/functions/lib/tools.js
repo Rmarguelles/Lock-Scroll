@@ -94,7 +94,7 @@ export function snapshotInfo(snap, meta, access, writes = { writeTools: [], wait
   const open = (snap.orders || []).filter(o => o.status === 'on order' || o.status === 'partial');
   return {
     dataAsOf: meta.builtAt,
-    note: 'This is the data as of the last time the Lock & Scroll app synced. Changes made since then on a device that has not synced are not here.',
+    note: 'This is the data as of the last time the Lock & Scroll app synced. Changes made since then on a device that has not synced are not here, and a write the app has just carried out can take up to about 20 seconds to show in the read tools (list_writes shows it at once).',
     app: snap.app,
     owner: snap.owner,
     access: access.canWrite ? 'read + write' : 'read only',

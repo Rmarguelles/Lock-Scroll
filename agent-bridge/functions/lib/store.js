@@ -7,7 +7,8 @@ import { createHash } from 'node:crypto';
 import { WRITES_WINDOW_DAYS } from './writes.js';
 
 const TOKEN_CACHE_MS = 60 * 1000;
-const SNAPSHOT_CACHE_MS = 60 * 1000;
+// Short, so a write the app has just carried out shows up soon after
+const SNAPSHOT_CACHE_MS = 15 * 1000;
 const LAST_USED_EVERY_MS = 60 * 60 * 1000;
 
 const tokenCache = new Map();     // hash -> { at, value }
