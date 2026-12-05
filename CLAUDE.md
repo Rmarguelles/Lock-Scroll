@@ -73,6 +73,19 @@ numbers in the same commit:
   should see goes into `buildAgentSnapshot()` and, if it needs its own
   question, a tool in `agent-bridge/functions/lib/`. The bridge has its own
   tests: `cd agent-bridge/functions && npm ci && npm test`.
+- Agent writes (`use_key`, `add_job`, `update_job`, `add_purchase`,
+  `receive_purchase`) never touch the stores from the bridge: it queues a
+  request in `users/<uid>/agent/w_<hash>` and `applyAgentWrites()` (AGENT
+  WRITES, run inside `syncNow()` after the download) claims and applies it with
+  the app's own code. What a write does lives twice, as the plan in
+  `agent-bridge/functions/lib/writes.js` and the applier in index.html. Change
+  both, and keep the plan's before/after equal to what the app records.
+  `agentWriteLog` (personal, like stock) is the audit trail, and its ids go
+  into the snapshot as `agentApplied`. `purchaseOrders` (shared) holds
+  purchases on order. Stock comes from one only through a receive. Jobs carry
+  `jobNumber` (YYMMDD-NN, `nextJobNumber()`). The `agent` collection holds
+  both the snapshot parts and the requests, so read the parts by name and
+  never the whole collection.
 
 ## Verifying changes
 

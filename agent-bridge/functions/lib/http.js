@@ -9,7 +9,7 @@
 // Never log the request URL here — it holds the token.
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { buildServer } from './mcp.js';
-import { authenticate, loadSnapshot } from './store.js';
+import { authenticate, loadSnapshot, writeStore } from './store.js';
 
 const rpcError = (res, status, code, message) =>
   res.status(status).json({ jsonrpc: '2.0', error: { code, message }, id: null });
@@ -48,7 +48,7 @@ export function makeHandler(getDb) {
 
     let data = null;
     const getData = async () => data || (data = await loadSnapshot(db, access.uid));
-    const server = buildServer({ getData, access });
+    const server = buildServer({ getData, access, store: writeStore(db, access.uid) });
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
     res.on('close', () => { transport.close(); server.close(); });
     try {
