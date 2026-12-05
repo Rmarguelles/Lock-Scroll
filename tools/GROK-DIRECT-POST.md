@@ -2,6 +2,12 @@
 
 **Status: the app side is built (v248).** Import panel → **Pull from inbox**.
 
+**v306: every user has their own inbox tokens.** The rules no longer hold a
+token (this repository is public, so the one that was written here is no longer
+accepted). In the app, open **Import from Distributor → Inbox tokens**, make a
+token, and **Copy for the extractor**: that gives the extractor the address,
+your token and your `owner` id in one block. Revoke a token there at any time.
+
 The capability test in step 1 passed: the returned `X-Amzn-Trace-Id` decodes to
 a timestamp matching the moment it was run, which a fabricated response does not
 do. Steps 2 and 3 are still yours to do — the rules have to exist before the
@@ -31,40 +37,26 @@ If the answer is no: stop here, keep using the file picker.
 
 ---
 
-## Step 2 — the Firestore rules to add (only if step 1 said yes)
+## Step 2 — the Firestore rules (only if step 1 said yes)
 
-In the Firebase console for project `locknscroll`, under
-**Firestore Database → Rules**, add this block alongside the existing rules.
-Replace the token with a long random string of your own.
-
-```
-match /importInbox/{docId} {
-  // Anyone holding the token may DROP OFF a batch. They cannot read, change
-  // or delete anything, and nothing here is live data - it is a queue the app
-  // pulls from and you review by hand.
-  allow create: if request.resource.data.token == 'PUT-A-LONG-RANDOM-STRING-HERE'
-                && request.resource.data.payload is string
-                && request.resource.data.payload.size() < 900000;
-
-  // Only a signed-in user can see or clear the inbox.
-  allow read, delete: if request.auth != null;
-  allow update: if false;
-}
-```
+The rules are in `tools/firestore.rules` (the `inboxTokens` and `importInbox`
+blocks); deploy that whole file. Never write a token into the rules: a batch is
+accepted only with a token you made in the app, only for that token's owner,
+and only that owner can read or clear their batches.
 
 ### What this does and does not risk
 
-- **Worst case if the token leaks:** someone can add junk documents to
-  `importInbox`. They cannot read your keys, prices, stock or job history, and
-  cannot alter anything. You would see unexpected rows in the review queue and
-  clear them.
+- **Worst case if a token leaks:** someone can add junk documents to your
+  inbox. They cannot read your keys, prices, stock or job history, cannot read
+  anyone's inbox, and cannot alter anything. You would see unexpected rows in
+  the review queue; revoke the token in the app and they stop.
 - **This is deliberately not write access to `shared/data`.** That document is
   written with `.set(data, { merge: true })`, and merge only protects
   *top-level fields* — `customKeys` is one field holding the whole array, so a
   single write there would replace all your keys at once. The inbox exists so
   nothing external ever touches it.
 - The token will sit in your extractor chat history. Treat it as low-value and
-  rotate it by editing the rule if you ever want to.
+  revoke it in the app (and make a new one) if you ever want to.
 
 ---
 
@@ -78,12 +70,14 @@ match /importInbox/{docId} {
 > ```
 >
 > Body — note that the whole batch goes in as **one JSON string** inside
-> `payload`, not as nested Firestore fields:
+> `payload`, not as nested Firestore fields. Use the token and owner the app
+> gave you (Inbox tokens → Copy for the extractor):
 >
 > ```json
 > {
 >   "fields": {
->     "token":      { "stringValue": "PUT-A-LONG-RANDOM-STRING-HERE" },
+>     "token":      { "stringValue": "YOUR-INBOX-TOKEN" },
+>     "owner":      { "stringValue": "YOUR-OWNER-ID" },
 >     "source":     { "stringValue": "Your Car Key Guys" },
 >     "batchLabel": { "stringValue": "nissan-2026-09-24-01" },
 >     "payload":    { "stringValue": "{\"source\":\"Your Car Key Guys\",\"keys\":[ ... ]}" }
@@ -106,7 +100,7 @@ match /importInbox/{docId} {
 
 ## Step 4 — pulling it in (built)
 
-**Pull from inbox** on the import panel reads up to 50 inbox documents, parses
+**Pull from inbox** on the import panel reads up to 50 of your inbox documents, parses
 each `payload` through the same `parseImportBatch()` the file picker uses,
 stages the results, and deletes the document it just consumed.
 

@@ -4683,7 +4683,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v305</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v306</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -5430,7 +5430,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v305</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v306</p>
         </div>
 
         <div class="settings-section">
@@ -5442,7 +5442,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v305<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v306<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -5985,6 +5985,10 @@
         <textarea id="distImportText" class="add-inv-input" placeholder='{"source": "...", "keys": [ ... ]}'
             style="min-height:130px;resize:vertical;font-family:monospace;font-size:11px;"></textarea>
         <button id="distInboxBtn" onclick="pullDistImportInbox()" style="width:100%;margin-top:8px;padding:10px;background:var(--accent);color:var(--bg);border:none;border-radius:6px;font-weight:700;font-size:13px;cursor:pointer;">&#9729;&#65039; Pull from inbox</button>
+        <details id="inboxTokensDetails" style="margin-top:8px;font-size:12px;">
+            <summary style="cursor:pointer;color:var(--dim);">Inbox tokens (for an extractor that posts here)</summary>
+            <div id="inboxTokensBox" style="margin-top:8px;"></div>
+        </details>
         <input type="file" id="distImportFile" accept=".json,application/json" multiple onchange="loadDistImportFiles(event)" style="display:none;">
         <button onclick="document.getElementById('distImportFile').click()" style="width:100%;margin-top:8px;padding:10px;background:var(--bg);color:var(--accent);border:1px dashed var(--accent);border-radius:6px;font-size:13px;cursor:pointer;">&#128193; Choose JSON file(s) instead of pasting</button>
         <div style="display:flex;gap:8px;margin-top:8px;">
@@ -6699,6 +6703,7 @@
             <button class="modal-btn secondary" onclick="closeJobEditModal()">Cancel</button>
             <button class="modal-btn primary" onclick="saveJobEdit()">Save Changes</button>
         </div>
+        <button class="sync-btn danger-outline" onclick="deleteJobRecord()" style="margin-top:12px;font-size:12px;">&#128465; Delete this job</button>
     </div>
 </div>
 
@@ -8440,6 +8445,10 @@ let sharedModeEnabled = false;
 let cloudPulledThisSession = false;
 let sharedOwnerEmail = null;
 let authorizedUsers = []; // Array of email addresses
+// True when this app's Team Sharing belongs to a team this user is not on:
+// the cloud rules (v306+) let only members read its settings. Such a user
+// keeps their data in their own account.
+let sharedConfigBlocked = false;
 
 // ===================== CLOUD SYNC FUNCTIONS =====================
 function renderCloudSyncUI() {
@@ -8540,6 +8549,17 @@ function renderSharedUsersSection() {
     const isOwner = sharedOwnerEmail === currentUser?.email;
     const isAuthorized = authorizedUsers.includes(currentUser?.email);
 
+    if (sharedConfigBlocked) {
+        return `
+            <div class="shared-users-section">
+                <div class="shared-header">
+                    <span>👥 Team Sharing</span>
+                </div>
+                <p style="font-size:11px;color:var(--dim);margin:8px 0;line-height:1.5;">Team Sharing on this app belongs to another account, and you are not on that team. Your data syncs to your own account. To join the team, ask its owner to add ${escapeJobText(currentUser?.email || 'your email')}.</p>
+            </div>
+        `;
+    }
+
     if (!sharedModeEnabled) {
         // Shared mode not enabled yet
         return `
@@ -8561,11 +8581,11 @@ function renderSharedUsersSection() {
         usersListHtml = authorizedUsers.map(email => {
             const isOwnerUser = email === sharedOwnerEmail;
             const removeBtn = isOwner && !isOwnerUser
-                ? `<button class="remove-user-btn" onclick="removeAuthorizedUser('${email}')" title="Remove user">×</button>`
+                ? `<button class="remove-user-btn" onclick="removeAuthorizedUser(${jsAttrArg(email)})" title="Remove user">×</button>`
                 : '';
             return `
                 <div class="authorized-user-row">
-                    <span class="user-email-text">${email}</span>
+                    <span class="user-email-text">${escapeJobText(email)}</span>
                     ${isOwnerUser ? '<span class="owner-badge">Owner</span>' : ''}
                     ${removeBtn}
                 </div>
@@ -8605,6 +8625,7 @@ function renderSharedUsersSection() {
 async function loadSharedConfig() {
     if (!firebaseDb || !currentUser) return;
 
+    sharedConfigBlocked = false;
     try {
         const configDoc = await firebaseDb.collection('shared').doc('config').get();
         if (configDoc.exists) {
@@ -8618,12 +8639,21 @@ async function loadSharedConfig() {
             authorizedUsers = [];
         }
     } catch (error) {
+        if (error && error.code === 'permission-denied') {
+            // Another team: not this user's to see. Their data stays theirs.
+            sharedConfigBlocked = true;
+            sharedModeEnabled = false;
+            sharedOwnerEmail = null;
+            authorizedUsers = [];
+            return;
+        }
         console.error('Error loading shared config:', error);
     }
 }
 
+// True when saved. The cloud rules let only the team's owner change it.
 async function saveSharedConfig() {
-    if (!firebaseDb || !currentUser) return;
+    if (!firebaseDb || !currentUser) return false;
 
     try {
         await firebaseDb.collection('shared').doc('config').set({
@@ -8631,9 +8661,13 @@ async function saveSharedConfig() {
             authorizedUsers: authorizedUsers,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         });
+        return true;
     } catch (error) {
         console.error('Error saving shared config:', error);
-        toast('Failed to save shared config');
+        toast(error && error.code === 'permission-denied'
+            ? 'Only the team owner can change Team Sharing'
+            : 'Failed to save shared config');
+        return false;
     }
 }
 
@@ -8648,7 +8682,15 @@ async function enableSharedMode() {
     sharedOwnerEmail = currentUser.email;
     authorizedUsers = [currentUser.email];
 
-    await saveSharedConfig();
+    if (!(await saveSharedConfig())) {
+        // Most likely a team already exists on this app that this user is not on
+        sharedModeEnabled = false;
+        sharedOwnerEmail = null;
+        authorizedUsers = [];
+        await loadSharedConfig();
+        renderCloudSyncUI();
+        return;
+    }
 
     // Upload current data to shared location
     await uploadToCloud();
@@ -8705,7 +8747,10 @@ async function addAuthorizedUser() {
     }
 
     authorizedUsers.push(email);
-    await saveSharedConfig();
+    if (!(await saveSharedConfig())) {
+        authorizedUsers = authorizedUsers.filter(e => e !== email);
+        return;
+    }
 
     input.value = '';
     toast('User added: ' + email);
@@ -8722,8 +8767,12 @@ async function removeAuthorizedUser(email) {
         return;
     }
 
+    const before = authorizedUsers;
     authorizedUsers = authorizedUsers.filter(e => e !== email);
-    await saveSharedConfig();
+    if (!(await saveSharedConfig())) {
+        authorizedUsers = before;
+        return;
+    }
 
     toast('User removed');
     renderCloudSyncUI();
@@ -9897,6 +9946,7 @@ function cloudStorePayload() {
         purchaseHistory: purchaseHistory,
         purchaseOrders: purchaseOrders,
         jobHistory: jobHistory,
+        deletedJobs: deletedJobs,
         activeJobs: activeJobs,
         testKeyInventory: testKeyInventory,
         toolsDatabase: toolsDatabase,
@@ -10317,12 +10367,17 @@ async function downloadFromCloud() {
             purchaseOrders.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
             savePurchaseOrders();
         }
+        // Deleted jobs first, so neither the local copy nor the cloud's copy
+        // of a deleted job survives the merge below
+        if (mergeDeletedJobs(data.deletedJobs) && !(data.jobHistory && data.jobHistory.length)) saveJobHistory();
         if (data.jobHistory && data.jobHistory.length > 0) {
             // Merge job history by ID. A job edited since (editedAt) replaces
             // the older copy; before, an edit never reached another device,
             // which then sent its old copy back up.
             const idxById = new Map(jobHistory.map((j, i) => [j.id, i]));
+            const gone = deletedJobIdSet();
             data.jobHistory.forEach(j => {
+                if (gone.has(String(j.id))) return;
                 const i = idxById.get(j.id);
                 if (i === undefined) {
                     idxById.set(j.id, jobHistory.length);
@@ -10339,8 +10394,9 @@ async function downloadFromCloud() {
             // was already completed elsewhere so it doesn't resurrect as active
             activeJobs = { ...data.activeJobs, ...activeJobs };
             const completedIds = new Set(jobHistory.map(j => j.id));
+            const gone = deletedJobIdSet();
             Object.keys(activeJobs).forEach(id => {
-                if (completedIds.has(id)) delete activeJobs[id];
+                if (completedIds.has(id) || gone.has(String(id))) delete activeJobs[id];
             });
             saveActiveJobs();
         }
@@ -10566,6 +10622,7 @@ if (firebaseEnabled && auth) {
             cloudStoreSeen = {};
             cloudLegacyFields = {};
             sharedModeEnabled = false;
+            sharedConfigBlocked = false;
             sharedOwnerEmail = null;
             authorizedUsers = [];
         }
@@ -12759,6 +12816,10 @@ let deletedPnSupersessions = [];
 // next download brings a deleted key back. A copy stamped (lastEdited /
 // addedDate) after the delete is a re-creation and is kept.
 let deletedCustomKeys = [];
+// Tombstones for deleted jobs: [{ id, jobNumber, at }]. The job history merge
+// adds any job it does not have locally, so without a record of the delete
+// the next download brings a deleted job back from the cloud copy.
+let deletedJobs = [];
 // Map of original catalog PN -> current display PN, for renames of base (non-custom) keys
 let pnRenames = {};
 // Feature flags — set to true to re-enable
@@ -13833,6 +13894,9 @@ async function loadLocalData() {
 
             const savedJobHistory = await loadFromIndexedDB('jobHistory');
             if (savedJobHistory) jobHistory = savedJobHistory;
+            const savedDeletedJobs = await loadFromIndexedDB('deletedJobs');
+            if (Array.isArray(savedDeletedJobs)) deletedJobs = savedDeletedJobs;
+            dropDeletedJobs();
 
             const savedActiveJobs = await loadFromIndexedDB('activeJobs');
             if (savedActiveJobs) activeJobs = savedActiveJobs;
@@ -23029,6 +23093,7 @@ function exportData() {
         purchaseOrders: purchaseOrders,
         agentWriteLog: agentWriteLog,
         jobHistory: jobHistory,
+        deletedJobs: deletedJobs,
         activeJobs: activeJobs,
         testKeyInventory: testKeyInventory,
         customKeys: customKeys,
@@ -23183,8 +23248,13 @@ function importData(event) {
                 saveAgentWriteLog();
             }
 
+            if (Array.isArray(data.deletedJobs)) {
+                deletedJobs = data.deletedJobs;
+                saveDeletedJobs();
+            }
             if (data.jobHistory) {
                 jobHistory = data.jobHistory;
+                dropDeletedJobs();
                 saveJobHistory();
             }
 
@@ -25158,9 +25228,10 @@ function applyImportCandidate(cand) {
 
 
 // Pull batches an extractor dropped into the Firestore inbox. The inbox is a
-// drop-off only: writes there are create-only and token-guarded, so nothing
-// external ever touches customKeys, vendorPrices or any live store. Everything
-// pulled lands in the same review queue as a pasted or picked file.
+// drop-off only: writes there are create-only and need one of this user's
+// inbox tokens (see Inbox tokens), so nothing external ever touches
+// customKeys, vendorPrices or any live store. Everything pulled lands in the
+// same review queue as a pasted or picked file.
 async function pullDistImportInbox() {
     if (!firebaseEnabled || !firebaseDb) { toast('Cloud sync is not available'); return; }
     if (!currentUser) { toast('Sign in first — the inbox is readable only when signed in'); return; }
@@ -25171,7 +25242,8 @@ async function pullDistImportInbox() {
     let staged = 0, badDocs = 0;
 
     try {
-        const snap = await firebaseDb.collection('importInbox').limit(50).get();
+        // Only this user's batches: the cloud rules let nobody read anyone else's
+        const snap = await firebaseDb.collection('importInbox').where('owner', '==', currentUser.uid).limit(50).get();
         if (snap.empty) {
             report.push('Inbox is empty.');
         } else {
@@ -25209,7 +25281,7 @@ async function pullDistImportInbox() {
     } catch (e) {
         report.push('Could not read the inbox: ' + e.message);
         if (/permission/i.test(e.message)) {
-            report.push('The importInbox rules may not be in place yet — see tools/GROK-DIRECT-POST.md');
+            report.push('The importInbox rules may not be in place yet: deploy tools/firestore.rules (see tools/GROK-DIRECT-POST.md)');
         }
     }
 
@@ -25508,6 +25580,127 @@ function openDistImportPanel() {
     document.getElementById('distImportPreview').innerHTML = '';
     document.getElementById('distImportPanel').classList.add('on');
     renderDistImportQueue();
+    inboxNewToken = null;
+    loadInboxTokens();
+}
+
+// ----- Inbox tokens (v306) --------------------------------------------------
+// An extractor that posts batches to the import inbox needs a token. Each
+// user makes their own here: only a SHA-256 hash of it is stored
+// (inboxTokens/<hash>, with the user's uid), the cloud rules accept a batch
+// only with a live token and for that token's owner, and only the owner can
+// read their batches. Revoking a token stops new batches at once.
+let inboxTokens = null;      // [{ id, name, createdAt }] for the signed-in user
+let inboxTokenError = null;
+let inboxNewToken = null;    // { name, token } just made: shown once
+
+async function loadInboxTokens() {
+    if (!currentUser || !firebaseDb) { inboxTokens = null; renderInboxTokens(); return; }
+    try {
+        const snap = await firebaseDb.collection('inboxTokens').where('uid', '==', currentUser.uid).get();
+        inboxTokens = snap.docs.map(d => Object.assign({ id: d.id }, d.data()))
+            .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')));
+        inboxTokenError = null;
+    } catch (e) {
+        inboxTokens = [];
+        inboxTokenError = e && e.code === 'permission-denied'
+            ? 'The cloud rules for inbox tokens are not in place yet: deploy tools/firestore.rules.'
+            : (e && e.message) || String(e);
+    }
+    renderInboxTokens();
+}
+
+async function createInboxToken() {
+    if (!currentUser || !firebaseDb) { toast('Sign in first'); return; }
+    const nameEl = document.getElementById('inboxNewName');
+    const name = (nameEl && nameEl.value.trim()) || 'Extractor';
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    const token = 'lns_inbox_' + btoa(String.fromCharCode.apply(null, Array.from(bytes)))
+        .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    try {
+        const hash = await agentSha256Hex(token);
+        await firebaseDb.collection('inboxTokens').doc(hash).set({
+            uid: currentUser.uid, name: name, createdAt: new Date().toISOString()
+        });
+    } catch (e) {
+        toast('Could not make the token: ' + ((e && e.message) || e));
+        return;
+    }
+    inboxNewToken = { name: name, token: token };
+    await loadInboxTokens();
+}
+
+async function revokeInboxToken(id) {
+    const t = (inboxTokens || []).find(x => x.id === id);
+    if (!t || !confirm('Revoke the inbox token "' + t.name + '"?\n\nWhatever holds it can no longer post batches here. You can make a new one any time.')) return;
+    try {
+        await firebaseDb.collection('inboxTokens').doc(id).delete();
+    } catch (e) {
+        toast('Could not revoke it: ' + ((e && e.message) || e));
+        return;
+    }
+    if (inboxNewToken) inboxNewToken = null;
+    await loadInboxTokens();
+    toast('Token revoked');
+}
+
+// What to give the extractor: where to POST and the body, with this token
+function inboxPostInstructions(token) {
+    let project = 'locknscroll';
+    try { project = firebase.app().options.projectId || project; } catch (e) {}
+    return 'POST https://firestore.googleapis.com/v1/projects/' + project + '/databases/(default)/documents/importInbox\n' +
+        'Content-Type: application/json\n\n' +
+        JSON.stringify({ fields: {
+            token: { stringValue: token },
+            owner: { stringValue: currentUser.uid },
+            source: { stringValue: 'Your Car Key Guys' },
+            batchLabel: { stringValue: 'nissan-2026-09-24-01' },
+            payload: { stringValue: '<the whole batch as one JSON string>' }
+        } }, null, 2) + '\n\n' +
+        'token and owner must be exactly these. Only token, owner, payload, source, batchLabel and createdAt are accepted. ' +
+        'Keep each POST under 900 KB and make batchLabel unique per POST.';
+}
+
+function copyInboxInstructions() {
+    const el = document.getElementById('inboxNewText');
+    if (!el) return;
+    const done = () => toast('Copied');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(el.value).then(done, () => { el.select(); document.execCommand('copy'); done(); });
+    } else {
+        el.select(); document.execCommand('copy'); done();
+    }
+}
+
+function renderInboxTokens() {
+    const box = document.getElementById('inboxTokensBox');
+    if (!box) return;
+    if (!currentUser) {
+        box.innerHTML = '<div style="color:var(--dim);">Sign in (Settings → Cloud Sync) to make an inbox token.</div>';
+        return;
+    }
+    let html = '<div style="color:var(--dim);line-height:1.5;margin-bottom:8px;">An extractor (e.g. Grok) posts batches with a token. ' +
+        'Batches land in Waiting for review below; nothing is saved until you approve it.</div>';
+    if (inboxTokenError) html += '<div style="color:#e0a800;margin-bottom:8px;">' + escapeJobText(inboxTokenError) + '</div>';
+    if (inboxNewToken) {
+        html += '<div style="padding:8px;border:1px solid var(--accent);border-radius:6px;margin-bottom:8px;">' +
+            '<div style="font-weight:700;margin-bottom:4px;">Token for ' + escapeJobText(inboxNewToken.name) + ': shown once</div>' +
+            '<textarea id="inboxNewText" readonly rows="10" style="width:100%;font-family:monospace;font-size:10px;">' +
+            escapeJobText(inboxPostInstructions(inboxNewToken.token)) + '</textarea>' +
+            '<button onclick="copyInboxInstructions()" style="width:100%;margin-top:6px;padding:8px;background:var(--accent);color:var(--bg);border:none;border-radius:6px;font-weight:700;cursor:pointer;">Copy for the extractor</button>' +
+            '</div>';
+    }
+    const list = inboxTokens || [];
+    html += list.length
+        ? list.map(t => '<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);">' +
+            '<div style="flex:1;min-width:0;">' + escapeJobText(t.name || 'Extractor') +
+            ' <span style="color:var(--dim);">' + escapeJobText(String(t.createdAt || '').slice(0, 10)) + '</span></div>' +
+            '<button onclick="revokeInboxToken(' + jsAttrArg(t.id) + ')" style="padding:4px 10px;background:var(--bg);color:#e05555;border:1px solid #e05555;border-radius:6px;font-size:11px;cursor:pointer;">Revoke</button></div>').join('')
+        : (inboxTokens ? '<div style="color:var(--dim);">No inbox tokens yet.</div>' : '');
+    html += '<div style="display:flex;gap:8px;margin-top:8px;">' +
+        '<input type="text" id="inboxNewName" placeholder="Who uses it (e.g. Grok)" class="add-inv-input" style="flex:1;margin:0;">' +
+        '<button onclick="createInboxToken()" style="padding:8px 12px;background:var(--accent);color:var(--bg);border:none;border-radius:6px;font-weight:700;cursor:pointer;">New token</button></div>';
+    box.innerHTML = html;
 }
 
 function closeDistImportPanel() {
@@ -33833,6 +34026,84 @@ function saveJobEdit() {
     toast('Job updated');
     if (document.getElementById('jobHistoryPanel').classList.contains('on')) renderJobHistory();
     if (document.getElementById('vehicleDetailPanel').classList.contains('on')) openVehicleDetail(rec.vehicleKey);
+}
+
+// ----- Deleting a job -----------------------------------------------------
+function saveDeletedJobs() {
+    saveToIndexedDB('deletedJobs', deletedJobs);
+    triggerAutoSync();
+}
+
+function deletedJobIdSet() {
+    return new Set((deletedJobs || []).map(t => String(t.id)));
+}
+
+// Drop deleted jobs from the job history. True when one was there.
+function dropDeletedJobs() {
+    if (!deletedJobs.length) return false;
+    const gone = deletedJobIdSet();
+    const before = jobHistory.length;
+    jobHistory = jobHistory.filter(j => !gone.has(String(j.id)));
+    return jobHistory.length !== before;
+}
+
+// Another device's deletes, by job id, then drop the jobs they cover. True
+// when a job was removed here.
+function mergeDeletedJobs(incoming) {
+    const have = deletedJobIdSet();
+    let added = false;
+    (Array.isArray(incoming) ? incoming : []).forEach(t => {
+        if (t && t.id != null && !have.has(String(t.id))) { deletedJobs.push(t); have.add(String(t.id)); added = true; }
+    });
+    if (added) saveToIndexedDB('deletedJobs', deletedJobs);
+    return dropDeletedJobs();
+}
+
+// The keys and test keys a job took from stock, put back
+function giveBackJobStock(rec) {
+    const named = rec.stockFrom ? stockLocations.locations.find(l => l.name === rec.stockFrom) : null;
+    const loc = named ? named.id : (hasStockLocations() ? stockLocations.jobLoc : undefined);
+    const who = currentUser?.displayName || currentUser?.email || 'Unknown';
+    let keys = 0, tests = 0;
+    (rec.keysUsed || []).forEach(u => {
+        const qty = parseInt(u.qty, 10) || 0;
+        if (!u.pn || qty <= 0) return;
+        const k = findDbKey(u.pn);
+        agentAddStock(k ? String(k.pn) : String(u.pn), qty, loc);
+        keys += qty;
+    });
+    agentJobTestKeyList(rec).forEach(t => {
+        const qty = parseInt(t.qty, 10) || 0;
+        if (qty > 0 && agentChangeTestKey(t.keyway, t.pn, qty, loc, who)) tests += qty;
+    });
+    if (keys) saveStock();
+    if (tests) { saveStock(); saveTestKeyInventory(); }
+    return { keys, tests };
+}
+
+function deleteJobRecord() {
+    const rec = jobHistory.find(j => String(j.id) === String(jobEditRecordId));
+    if (!rec) { toast('Job record not found'); closeJobEditModal(); return; }
+    const title = (rec.jobNumber ? '#' + rec.jobNumber + ' ' : '') + jobVehicleTitle(rec);
+    if (!confirm('Delete job ' + title + '?\n\nIt is removed on every device and cannot be undone.')) return;
+    const nKeys = (rec.keysUsed || []).reduce((n, u) => n + (parseInt(u.qty, 10) || 0), 0);
+    const nTests = agentJobTestKeyList(rec).reduce((n, t) => n + (parseInt(t.qty, 10) || 0), 0);
+    let back = null;
+    if (nKeys || nTests) {
+        const what = [nKeys ? nKeys + ' key' + (nKeys === 1 ? '' : 's') : '', nTests ? nTests + ' test key' + (nTests === 1 ? '' : 's') : '']
+            .filter(Boolean).join(' and ');
+        if (confirm('Put the ' + what + ' this job used back in stock?\n\nOK: yes, they were not used.\nCancel: no, delete the job and leave stock as it is.')) {
+            back = giveBackJobStock(rec);
+        }
+    }
+    deletedJobs.push({ id: rec.id, jobNumber: rec.jobNumber || null, at: new Date().toISOString() });
+    jobHistory = jobHistory.filter(j => String(j.id) !== String(rec.id));
+    saveDeletedJobs();
+    saveJobHistory();
+    closeJobEditModal();
+    toast('Job deleted' + (back && (back.keys || back.tests) ? '; stock put back' : ''));
+    if (document.getElementById('jobHistoryPanel').classList.contains('on')) renderJobHistory();
+    if (document.getElementById('vehicleDetailPanel').classList.contains('on') && rec.vehicleKey) openVehicleDetail(rec.vehicleKey);
 }
 
 function updateActiveJobsBadge() {

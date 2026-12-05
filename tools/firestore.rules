@@ -2,55 +2,127 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Personal data: only the owner can read/write
+    // ---- Who is asking -------------------------------------------------
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    // A signed-in user whose email the sign-in provider has verified
+    // (Google accounts always are). Team access goes by email, so an
+    // unverified address never counts.
+    function verifiedEmail() {
+      return signedIn()
+          && request.auth.token.email is string
+          && request.auth.token.email_verified == true;
+    }
+
+    function isEmail(e) {
+      return e == request.auth.token.email || e == request.auth.token.email.lower();
+    }
+
+    // Team Sharing (v306+): shared/config names the team's owner and the
+    // emails allowed in. Being on that list is checked here, by the
+    // database, not only by the app.
+    function teamOwner(cfg) {
+      return verifiedEmail() && isEmail(cfg.ownerEmail);
+    }
+    function inTeam(cfg) {
+      return verifiedEmail()
+          && (teamOwner(cfg)
+              || request.auth.token.email in cfg.authorizedUsers
+              || request.auth.token.email.lower() in cfg.authorizedUsers);
+    }
+    function teamMember() {
+      return verifiedEmail()
+          && exists(/databases/$(database)/documents/shared/config)
+          && inTeam(get(/databases/$(database)/documents/shared/config).data);
+    }
+
+    // ---- Personal data: only the owner can read/write -------------------
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if signedIn() && request.auth.uid == userId;
 
       // One document per store (v255+). Rules do not reach into
       // subcollections on their own, so this needs its own match.
       match /stores/{storeId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if signedIn() && request.auth.uid == userId;
       }
 
       // What this user's AI agents read (v281+): the snapshot the app saves
-      // after each sync. The agent bridge reads it with the project's own
-      // service account, which these rules do not apply to.
+      // after each sync, and the writes agents queue (v305+). The agent
+      // bridge uses the project's own service account, which these rules do
+      // not apply to.
       match /agent/{docId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if signedIn() && request.auth.uid == userId;
       }
     }
 
-    // AI agent access links (v281+). The document ID is a SHA-256 hash of the
-    // link's token; the token itself is never stored. Only the owner can make,
-    // see or revoke their links. The bridge checks them with the service account.
+    // ---- AI agent access links (v281+) ----------------------------------
+    // The document ID is a SHA-256 hash of the link's token; the token itself
+    // is never stored. Only the owner can make, see or revoke their links.
+    // The bridge checks them with the service account.
     match /agentTokens/{tokenHash} {
-      allow create: if request.auth != null
+      allow create: if signedIn()
                     && request.resource.data.uid == request.auth.uid
                     && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'canWrite', 'createdAt']);
-      allow read, delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
       allow update: if false;
     }
 
-    // Shared data: any authenticated user can read/write
-    match /shared/{docId} {
-      allow read, write: if request.auth != null;
+    // ---- Team Sharing ---------------------------------------------------
+    // The team's settings. Anyone signed in may see that there is no team
+    // yet (so the app can offer to start one); once there is, only its
+    // members can read it. Only the first owner can start it, and only the
+    // owner can change who is on it or end it.
+    match /shared/config {
+      allow read: if signedIn() && (resource == null || inTeam(resource.data));
+      allow create: if verifiedEmail()
+                    && request.resource.data.ownerEmail == request.auth.token.email
+                    && request.resource.data.authorizedUsers is list
+                    && request.auth.token.email in request.resource.data.authorizedUsers;
+      allow update: if teamOwner(resource.data)
+                    && request.resource.data.ownerEmail == resource.data.ownerEmail
+                    && request.resource.data.authorizedUsers is list
+                    && resource.data.ownerEmail in request.resource.data.authorizedUsers;
+      allow delete: if teamOwner(resource.data);
+    }
+
+    // The team's data: members only
+    match /shared/data {
+      allow read, write: if teamMember();
 
       match /stores/{storeId} {
-        allow read, write: if request.auth != null;
+        allow read, write: if teamMember();
       }
     }
 
-    // Import inbox: a drop-off box, not live data.
-    // Anyone holding the token may CREATE a batch here and nothing else.
-    // They cannot read it back, change it, or delete it, and no live store
-    // is reachable from here — the app pulls from this and every record
-    // still goes through manual review before it lands anywhere.
+    // ---- Import inbox (v306+) -------------------------------------------
+    // A drop-off box, not live data. Each user makes their own inbox tokens
+    // in the app (Import from Distributor → Inbox tokens): the document ID
+    // is a SHA-256 hash of the token, which is never stored, and the token
+    // is never written in this file.
+    match /inboxTokens/{tokenHash} {
+      allow create: if signedIn()
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.keys().hasOnly(['uid', 'name', 'createdAt']);
+      allow read, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow update: if false;
+    }
+
+    // Anyone holding a live token may CREATE a batch for the token's owner,
+    // and nothing else. Only that owner can read or clear their batches, and
+    // every record still goes through manual review in the app before it
+    // lands anywhere. Revoking the token in the app stops new batches.
     match /importInbox/{docId} {
-      allow create: if request.resource.data.keys().hasAll(['token', 'payload'])
-                    && request.resource.data.token == 'lns_inbox_AjxSg5BsH9hGTLxrXKTwokTuXvZ4W1zfERUPGmAf'
+      allow create: if request.resource.data.keys().hasAll(['token', 'owner', 'payload'])
+                    && request.resource.data.keys().hasOnly(['token', 'owner', 'payload', 'source', 'batchLabel', 'createdAt'])
+                    && request.resource.data.token is string
+                    && request.resource.data.token.size() < 200
+                    && request.resource.data.owner is string
                     && request.resource.data.payload is string
-                    && request.resource.data.payload.size() < 900000;
-      allow read, delete: if request.auth != null;
+                    && request.resource.data.payload.size() < 900000
+                    && get(/databases/$(database)/documents/inboxTokens/$(hashing.sha256(request.resource.data.token).toHexString().lower())).data.uid == request.resource.data.owner;
+      allow read, delete: if signedIn() && resource.data.owner == request.auth.uid;
       allow update: if false;
     }
 
