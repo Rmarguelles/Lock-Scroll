@@ -236,7 +236,9 @@ test('add_job with update: true changes the job on file, stock follows the diffe
   assert.equal(r.status, 'queued');
   // One key on the job already; one more comes off
   assert.deepEqual(r.stock, [{ pn: 'YCKG#0011', before: 1, after: 0, change: -1, flag: 'zero' }]);
-  assert.deepEqual(r.job.changed.sort(), ['charge', 'date', 'jobType', 'keysUsed', 'make', 'model', 'year']);
+  // The date, vehicle and job type are what the job already has: not changes
+  assert.deepEqual(r.job.changed.sort(), ['charge', 'keysUsed']);
+  assert.deepEqual(Object.keys(u.writes()[0].input.changes).sort(), ['charge', 'keysUsed']);
   assert.equal(u.writes()[0].input.mode, 'update');
   await u.client.close();
 });
@@ -398,8 +400,9 @@ test('update_job: emptying testKeys gives the test key back on a job that also h
   assert.deepEqual(r.stock, [{ pn: 'YCKG#0011', before: 1, after: 2, change: 1 }]);
   assert.deepEqual(r.testKeys, [{ keyway: 'HU101', pn: 'HU101-TEST', before: 2, after: 3, change: 1 }]);
   assert.deepEqual(r.job.testKeys, []);
-  // A second change sees the test key as already given back
+  // A second change sees the test key as already given back: nothing to do
   const again = await u.call('update_job', { jobNumber: '261201-01', testKeys: [] });
-  assert.equal(again.testKeys, undefined);
+  assert.match(again.error, /already has these values/);
+  assert.equal(u.writes().length, 1);
   await u.client.close();
 });

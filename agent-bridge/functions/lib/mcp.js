@@ -38,7 +38,7 @@ const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: tru
 // Every write tool takes these
 const writeCommon = {
   requestId: z.string().min(1).max(200).optional().describe('Your own id for this write (e.g. a UUID). Send the same one on a retry: the write then happens once.'),
-  dryRun: z.boolean().optional().describe('true: answer with what would change, change nothing.')
+  dryRun: z.boolean().optional().describe('true: answer with what would change, change nothing. A dry run is checked as a new write, never answered as a repeat of its requestId.')
 };
 const qty = z.number().int().min(1).max(500);
 const vehicle = z.object({
@@ -163,7 +163,7 @@ export function buildServer({ getData, access, store }) {
 
   server.registerTool('list_purchases', {
     title: 'Purchase history',
-    description: 'Keys bought, newest first: date, vendor, part number, quantity, price each, total, invoice/order number. Also onOrder: purchases still on order (added with add_purchase), with what has arrived so far. Check here before recording a purchase so the same order is not counted twice.',
+    description: 'Keys bought, newest first: date, vendor, part number, quantity, price each, total, invoice/order number (when one was recorded). Also onOrder: purchases still on order (added with add_purchase), with what has arrived so far. Check here before recording a purchase so the same order is not counted twice.',
     inputSchema: {
       since: z.string().optional().describe('ISO date.'),
       until: z.string().optional().describe('ISO date.'),
@@ -203,7 +203,7 @@ export function buildServer({ getData, access, store }) {
 
   server.registerTool('add_job', {
     title: 'Log a job',
-    description: 'Log a job. keysUsed and testKeys are taken off stock with the job, all or nothing. A job number already on file is refused unless update: true, which changes that job instead.',
+    description: 'Log a job. keysUsed and testKeys are taken off stock with the job, all or nothing. A job number already on file is refused unless update: true, which changes that job instead; jobNumber, date, vehicle and jobType are still required then, and only fields whose values differ are changed. To change a few fields of a job, use update_job.',
     inputSchema: {
       jobNumber: z.string().describe('YYMMDD-NN: the job date and the job of that day, e.g. 261204-01.'),
       date: z.string().describe('Job date, e.g. 2026-12-04.'),

@@ -388,7 +388,31 @@ function planUseKey(state, a) {
   };
 }
 
-function planJobUpdate(state, tool, job, changes, warnings) {
+// True when a job field already holds this value (in the app's terms), so
+// giving the same value again is not a change
+function sameJobValue(job, k, v) {
+  const list = (items, key) => JSON.stringify((items || []).map(key).filter(Boolean).sort());
+  switch (k) {
+    case 'date': return (job.date || String(job.completedAt || '').slice(0, 10)) === v;
+    case 'year': return job.year != null ? Number(job.year) === v : (job.startYear === v && job.endYear === v);
+    case 'charge': case 'otherCost': return Number(job[k] || 0) === v;
+    case 'keysUsed': {
+      const key = u => u.pn ? pnKey(u.pn) + '*' + (u.qty == null ? 1 : u.qty) : '';
+      return list(job.keysUsed, key) === list(v, key);
+    }
+    case 'testKeys': {
+      const key = t => norm(t.keyway) + '|' + pnKey(t.pn || '') + '*' + (t.qty == null ? 1 : t.qty);
+      return list(jobTestKeyList(job), key) === list(v, key);
+    }
+    default: return String(job[k] == null ? '' : job[k]) === String(v);
+  }
+}
+
+function planJobUpdate(state, tool, job, given, warnings) {
+  // Only what differs from the job on file is changed (and listed as changed)
+  const changes = {};
+  for (const [k, v] of Object.entries(given)) if (!sameJobValue(job, k, v)) changes[k] = v;
+  if (!Object.keys(changes).length) return fail('Job ' + job.jobNumber + ' already has these values. Nothing was changed.');
   const after = { ...job, ...changes };
   if (changes.testKeys) setLegacyTestFields(after);
   const effects = (changes.keysUsed || changes.testKeys) ? jobStockEffects(state, job, after) : { stock: [], testKeys: [] };
@@ -544,8 +568,8 @@ export function planWrite(state, tool, args, ctx) {
 // ---- Carrying out a write call -----------------------------------------------
 
 const NEXT = 'Queued. Lock & Scroll applies it with its own code the next time the app is open and signed in ' +
-  '(an open app picks it up within seconds), then syncs it to every device. Until then the read tools do not show it; ' +
-  'list_writes does, and shows what really changed once it is applied.';
+  '(an open app picks it up within seconds), then syncs it to every device. The read tools show it about 20 seconds after that; ' +
+  'list_writes shows it at once, and what really changed once it is applied.';
 
 function answerFor(plan) {
   return clean({
