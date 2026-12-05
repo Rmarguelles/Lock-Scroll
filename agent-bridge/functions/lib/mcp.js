@@ -189,7 +189,7 @@ export function buildServer({ getData, access, store }) {
 
   server.registerTool('use_key', {
     title: 'Use a key from stock',
-    description: 'Take a key off stock, and (testKey, default true) one test key for that key\'s keyway, counted apart from regular stock. Answers with stock before and after for both. Never refused for running out: zero or below comes back flagged. jobNumber only notes the job; to put keys on a job use add_job or update_job keysUsed instead, so they are not taken twice.',
+    description: 'Take a key off stock, and (testKey, default true) one test key for that key\'s keyway, counted apart from regular stock. When the key used is itself its keyway\'s test key (a plain blank such as TR47), only the key is taken. Answers with stock before and after for both. Never refused for running out: zero or below comes back flagged. jobNumber only notes the job; to put keys on a job use add_job or update_job keysUsed instead, so they are not taken twice.',
     inputSchema: {
       pn: z.string().min(1).describe('Part number or SKU of the key used.'),
       qty: qty.optional().describe('How many (default 1).'),
