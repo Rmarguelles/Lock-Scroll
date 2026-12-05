@@ -76,16 +76,23 @@ function applyEffects(state, effects) {
   }
 }
 
+// Where a job or order an agent added stands, for a refusal that names it.
+// 'applied' means the app has it; the data agents read catches up at the
+// app's next publish (seconds later).
+const pendingNote = x => !x.pending ? ''
+  : x.pending === 'applied' ? ', added by an agent write the app has already carried out'
+  : ', queued by an agent; the app has not carried it out yet';
+
 function applyPending(state, w) {
   // An applied write counts with what really changed; a queued one with its plan
   applyEffects(state, w.status === 'applied' && w.result && w.result.effects ? w.result.effects : w.effects);
   const input = w.input || {};
-  if (w.tool === 'add_job' && input.mode === 'create' && input.job) state.jobs.unshift({ ...input.job, pending: true });
+  if (w.tool === 'add_job' && input.mode === 'create' && input.job) state.jobs.unshift({ ...input.job, pending: w.status });
   else if ((w.tool === 'add_job' && input.mode === 'update') || w.tool === 'update_job') {
     const job = findJob(state, input.jobNumber);
     if (job) Object.assign(job, input.changes || {});
   } else if (w.tool === 'add_purchase' && input.order) {
-    state.orders.unshift({ ...input.order, lines: input.order.lines.map(l => ({ ...l })), pending: true });
+    state.orders.unshift({ ...input.order, lines: input.order.lines.map(l => ({ ...l })), pending: w.status });
   } else if (w.tool === 'receive_purchase') {
     const o = state.orders.find(x => x.id === input.orderId);
     if (o) {
@@ -385,7 +392,7 @@ function planAddJob(state, a, ctx) {
   const existing = findJob(state, jn.value);
   if (existing) {
     if (!a.update) {
-      return fail('Job ' + jn.value + ' already exists (' + vehicleTitle(existing) + (existing.pending ? ', not applied yet' : '') +
+      return fail('Job ' + jn.value + ' already exists (' + vehicleTitle(existing) + pendingNote(existing) +
         '). Nothing was changed. Pass update: true to change it, or use update_job.');
     }
     return planJobUpdate(state, 'add_job', existing, f.value, warnings);
