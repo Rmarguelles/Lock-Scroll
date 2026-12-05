@@ -388,3 +388,18 @@ test('a duplicate job number says whether the agent job is queued or already in 
   assert.match(dup(added), /already exists .*added by an agent write the app has already carried out/);
   assert.match(dup({ ...added, status: 'queued' }), /already exists .*queued by an agent; the app has not carried it out yet/);
 });
+
+test('update_job: emptying testKeys gives the test key back on a job that also has the older test key fields', async () => {
+  // Jobs in the snapshot carry testKeys and the older testKeysUsed/testKeyway/testKeyPn
+  const snap = { ...SNAP, jobs: [{ ...SNAP.jobs[0], testKeysUsed: 1, testKeyway: 'HU101', testKeyPn: 'HU101-TEST' }] };
+  const u = await user({ snap });
+  const r = await u.call('update_job', { jobNumber: '261201-01', keysUsed: [], testKeys: [] });
+  assert.equal(r.status, 'queued');
+  assert.deepEqual(r.stock, [{ pn: 'YCKG#0011', before: 1, after: 2, change: 1 }]);
+  assert.deepEqual(r.testKeys, [{ keyway: 'HU101', pn: 'HU101-TEST', before: 2, after: 3, change: 1 }]);
+  assert.deepEqual(r.job.testKeys, []);
+  // A second change sees the test key as already given back
+  const again = await u.call('update_job', { jobNumber: '261201-01', testKeys: [] });
+  assert.equal(again.testKeys, undefined);
+  await u.client.close();
+});

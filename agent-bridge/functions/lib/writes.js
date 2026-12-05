@@ -90,7 +90,10 @@ function applyPending(state, w) {
   if (w.tool === 'add_job' && input.mode === 'create' && input.job) state.jobs.unshift({ ...input.job, pending: w.status });
   else if ((w.tool === 'add_job' && input.mode === 'update') || w.tool === 'update_job') {
     const job = findJob(state, input.jobNumber);
-    if (job) Object.assign(job, input.changes || {});
+    if (job) {
+      Object.assign(job, input.changes || {});
+      if ((input.changes || {}).testKeys) setLegacyTestFields(job);
+    }
   } else if (w.tool === 'add_purchase' && input.order) {
     state.orders.unshift({ ...input.order, lines: input.order.lines.map(l => ({ ...l })), pending: w.status });
   } else if (w.tool === 'receive_purchase') {
@@ -234,6 +237,18 @@ function resolveTestKeys(state, list, warnings) {
   return { value: [...out.values()] };
 }
 
+// The fields older records use for test keys (the first in the list and the
+// total), kept in step with a new testKeys list the way the app does
+// (agentSetLegacyTestFields). Otherwise an emptied list would read as the
+// old fields' test key still on the job.
+function setLegacyTestFields(rec) {
+  const list = rec.testKeys || [];
+  rec.testKeysUsed = list.reduce((n, x) => n + (x.qty || 0), 0);
+  rec.testKeyway = list.length ? list[0].keyway : '';
+  if (list.length && list[0].pn) rec.testKeyPn = list[0].pn; else delete rec.testKeyPn;
+  return rec;
+}
+
 // What a job's test keys were, in records old and new
 function jobTestKeyList(job) {
   if (Array.isArray(job.testKeys) && job.testKeys.length) return job.testKeys;
@@ -375,6 +390,7 @@ function planUseKey(state, a) {
 
 function planJobUpdate(state, tool, job, changes, warnings) {
   const after = { ...job, ...changes };
+  if (changes.testKeys) setLegacyTestFields(after);
   const effects = (changes.keysUsed || changes.testKeys) ? jobStockEffects(state, job, after) : { stock: [], testKeys: [] };
   return {
     input: clean({ mode: tool === 'add_job' ? 'update' : undefined, jobNumber: job.jobNumber, changes }),
