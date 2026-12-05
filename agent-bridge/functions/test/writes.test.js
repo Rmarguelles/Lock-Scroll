@@ -110,6 +110,20 @@ test('use_key: takes the key and one test key for its keyway, before and after f
   await u.client.close();
 });
 
+test('use_key: a key that is its own keyway\'s test key is taken once, not twice', async () => {
+  const u = await user();
+  // HU101-TEST is the HU101 keyway's test key; using it as the key takes one
+  const r = await u.call('use_key', { pn: 'HU101-TEST' });
+  assert.equal(r.status, 'queued');
+  assert.deepEqual(r.stock, [{ pn: 'HU101-TEST', before: 2, after: 1, change: -1 }]);
+  assert.equal(r.testKeys, undefined);
+  assert.ok(r.warnings.some(w => /itself the test key for the HU101 keyway/.test(w)));
+  const [w] = u.writes();
+  assert.equal(w.input.testKey, false);   // so the app takes no test key either
+  assert.deepEqual(w.effects, { stock: [{ pn: 'HU101-TEST', delta: -1 }], testKeys: [] });
+  await u.client.close();
+});
+
 test('use_key: going negative is allowed and flagged, never refused', async () => {
   const u = await user();
   const r = await u.call('use_key', { pn: '8701', qty: 5, testKey: false });

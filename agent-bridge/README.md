@@ -163,7 +163,7 @@ and which do I have in stock?"*
 
 | Tool | Does |
 |---|---|
-| `use_key` | Takes `qty` of a key off stock and, unless `testKey: false`, one test key for its keyway (test keys are counted apart from regular stock). `jobNumber` only notes the job. |
+| `use_key` | Takes `qty` of a key off stock and, unless `testKey: false`, one test key for its keyway (test keys are counted apart from regular stock). A key that is itself its keyway's test key (a plain blank such as TR47) is taken once, not twice. `jobNumber` only notes the job. |
 | `add_job` | Logs a job (`jobNumber` YYMMDD-NN, date, vehicle, job type, keys, test keys, equipment, charge, notes). Its keys and test keys come off stock with it, all or nothing. A job number already on file is refused unless `update: true`. |
 | `update_job` | Changes fields of a job found by its number. A new keys or test keys list replaces the old one, and stock follows the difference. |
 | `add_purchase` | Records keys on order from a vendor. Stock does not change. Refused if the vendor and invoice are already on file. |

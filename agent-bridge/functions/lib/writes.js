@@ -343,16 +343,24 @@ function planUseKey(state, a) {
   }
   const effects = { stock: [{ pn, delta: -qty }], testKeys: [] };
   let test = null;
+  let takeTest = wantTest;
   if (wantTest) {
     if (!key.keyway) warnings.push(pn + ' has no keyway on file, so no test key was taken.');
     else {
       test = resolveTestKey(state, { keyway: key.keyway });
-      if (test) effects.testKeys.push({ keyway: test.keyway, pn: test.pn, delta: -1 });
+      if (test && test.pn && pnKey(test.pn) === pnKey(pn)) {
+        // The key used is the keyway's test key itself (a plain blank such
+        // as TR47): the key is all that was used, not one more blank
+        warnings.push(pn + ' is itself the test key for the ' + test.keyway + ' keyway, so only the key was taken, not a second one as a test key.');
+        test = null;
+        takeTest = false;
+      } else if (test) effects.testKeys.push({ keyway: test.keyway, pn: test.pn, delta: -1 });
       else warnings.push('No test key is on file for the ' + key.keyway + ' keyway, so none was taken. Add it in the app under Test Keys to track it.');
     }
   }
   return {
-    input: clean({ pn, qty, testKey: wantTest, keyway: key.keyway || undefined, testKeyway: test ? test.keyway : undefined,
+    // testKey false when none is to be taken: the app then takes none either
+    input: clean({ pn, qty, testKey: takeTest, keyway: key.keyway || undefined, testKeyway: test ? test.keyway : undefined,
       testKeyPn: test ? test.pn : undefined, jobNumber: jobNumber || undefined, note: a.note ? String(a.note).trim() : undefined }),
     effects, warnings
   };
