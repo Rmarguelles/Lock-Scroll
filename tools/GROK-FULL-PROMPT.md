@@ -455,12 +455,15 @@ Content-Type: application/json
 ```
 
 Body. The entire batch object goes in as **one JSON-encoded string** inside
-`payload` — not as nested Firestore typed fields:
+`payload` — not as nested Firestore typed fields. Put in the token and owner I
+give you (from the app: Import from Distributor → Inbox tokens → Copy for the
+extractor):
 
 ```json
 {
   "fields": {
-    "token":      { "stringValue": "lns_inbox_AjxSg5BsH9hGTLxrXKTwokTuXvZ4W1zfERUPGmAf" },
+    "token":      { "stringValue": "YOUR-INBOX-TOKEN" },
+    "owner":      { "stringValue": "YOUR-OWNER-ID" },
     "source":     { "stringValue": "Your Car Key Guys" },
     "batchLabel": { "stringValue": "nissan-2026-09-24-01" },
     "payload":    { "stringValue": "{\"source\":\"Your Car Key Guys\",\"extractedAt\":\"2026-09-24\",\"keys\":[ ... ],\"failed\":[]}" }
@@ -473,7 +476,9 @@ Rules for the POST:
 1. `payload` is the complete batch object described above, JSON-encoded as a
    string. Quotes inside it must be escaped. It is the only place the key data
    goes.
-2. `token` must be exactly the value shown. Without it the write is refused.
+2. `token` and `owner` must be exactly the values I gave you. Without them the
+   write is refused. Send no other fields than token, owner, payload, source,
+   batchLabel and createdAt.
 3. `batchLabel` must be unique per POST — include the date and a sequence
    number — so a retry is not mistaken for a new batch.
 4. Keep each POST under 900 KB. Twenty keys is nowhere near that; split a run

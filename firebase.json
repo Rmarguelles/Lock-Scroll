@@ -1,0 +1,3 @@
+{
+  "firestore": { "rules": "tools/firestore.rules" }
+}

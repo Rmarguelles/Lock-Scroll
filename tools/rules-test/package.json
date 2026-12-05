@@ -1,0 +1,14 @@
+{
+  "name": "lockscroll-rules-test",
+  "private": true,
+  "type": "module",
+  "description": "Tests for tools/firestore.rules against the Firestore emulator (needs Java)",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project demo-lockscroll \"node --test rules.test.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^5.0.2",
+    "firebase": "^12.19.0",
+    "firebase-tools": "^15.38.1"
+  }
+}

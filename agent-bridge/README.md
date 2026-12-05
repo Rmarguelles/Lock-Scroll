@@ -68,11 +68,16 @@ it offers, so a surprise cannot get far.
 
 ### 2. Add the cloud rules
 
-Firebase console → **Firestore Database** → **Rules**. Add the two new blocks
-from [`tools/firestore.rules`](../tools/firestore.rules), the `match /agent/{docId}`
-block inside `match /users/{userId}` and the `match /agentTokens/{tokenHash}`
-block, then **Publish**. If your console rules are exactly that file, you can
-paste the whole file instead.
+The rules are [`tools/firestore.rules`](../tools/firestore.rules); deploy the
+whole file. In Cloud Shell (step 3 opens it), from the repository:
+
+```sh
+cd ~/Lock-Scroll && npx -y firebase-tools@latest deploy --only firestore:rules --project locknscroll
+```
+
+(Or Firebase console → **Firestore Database** → **Rules**, paste the whole
+file, **Publish**.) A change to the rules is tested first with
+`cd tools/rules-test && npm ci && npm test` (Firestore emulator; needs Java).
 
 ### 3. Put the bridge online (Google Cloud Shell, in the browser)
 

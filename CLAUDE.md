@@ -41,6 +41,11 @@ numbers in the same commit:
   (`invCounted`, this device only) and Receive Delivery, which reads a slip
   photo with Tesseract.js (fetched from the CDN on first use) or pasted text
   through `parseDeliveryText()` and always ends in a review list.
+- Jobs can be deleted (`deleteJobRecord()`, the job edit modal), optionally
+  giving their keys and test keys back. The id goes into `deletedJobs`
+  (shared tombstones, `{id, jobNumber, at}`) so no device's merge brings the
+  job back; `dropDeletedJobs()` / `mergeDeletedJobs()` keep `jobHistory` clear
+  of them.
 - Persistence: IndexedDB key-value rows via `saveToIndexedDB(key, value)` /
   `loadFromIndexedDB(key)`. Every new data store must be wired in ALL of:
   a `saveX()` fn, `loadLocalData()`, both Firebase sync payloads in
@@ -86,6 +91,27 @@ numbers in the same commit:
   `jobNumber` (YYMMDD-NN, `nextJobNumber()`). The `agent` collection holds
   both the snapshot parts and the requests, so read the parts by name and
   never the whole collection.
+
+## Security: the Firestore rules are the boundary
+
+The repository is public and anyone can sign in to the app with Google, so
+nothing the app checks on its own is security; `tools/firestore.rules` is.
+- Personal data (`users/<uid>/...`) is owner-only.
+- Team Sharing: `shared/config` holds `ownerEmail` and `authorizedUsers`.
+  Only members (a verified email on that list) read or write `shared/data`
+  and its stores; only the owner changes or deletes `shared/config`. An
+  account not on the team gets permission-denied reading the config and the
+  app keeps its data in its own account (`sharedConfigBlocked`).
+- Import inbox: per-user tokens made in the app (Import from Distributor →
+  Inbox tokens), stored only as `inboxTokens/<sha256 of token>` `{uid}`. A
+  batch in `importInbox` must carry a live token and `owner` = that token's
+  uid; only the owner reads or deletes it, and the app queries
+  `where('owner', '==', uid)`.
+- Never write a token, key or password into the rules or any file here.
+- Test every rules change: `cd tools/rules-test && npm ci && npm test`
+  (Firestore emulator, needs Java). Deploy with
+  `npx -y firebase-tools@latest deploy --only firestore:rules --project locknscroll`
+  from the repository root (`firebase.json` points at the rules file).
 
 ## Verifying changes
 
