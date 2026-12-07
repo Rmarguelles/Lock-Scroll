@@ -52,7 +52,7 @@ const testKeyItem = z.union([
 ]);
 // The fields a job write can set (add_job takes all, update_job any)
 const jobFields = {
-  jobType: z.string().max(60).describe('Add Key, All Keys Lost (AKL), Diagnostics, Ignition/Lock Repair, or your own words.'),
+  jobType: z.string().max(60).describe('Add Key, All Keys Lost (AKL), Diagnostics, Ignition/Lock Repair, Lockout (a vehicle opened for a customer locked out of it), or your own words.'),
   keysUsed: z.array(z.object({ pn: z.string().min(1), qty: qty.optional().describe('Default 1.') })).max(50)
     .describe('Keys taken from stock for the job. Stock follows: more keys take more, fewer give back.'),
   testKeys: z.array(testKeyItem).max(50)

@@ -227,6 +227,27 @@ test('add_job: keys and test keys come off with the job; a duplicate job number 
   await u.client.close();
 });
 
+test('add_job: a lockout is its own job type and needs no keys', async () => {
+  const u = await user();
+  const r = await u.call('add_job', {
+    jobNumber: '261207-01', date: '2026-12-07', vehicle: { year: 2017, make: 'Honda', model: 'Accord' }, jobType: 'locked out',
+    amountCharged: 85, location: 'Walmart lot', notes: 'Keys locked in the trunk'
+  });
+  assert.equal(r.status, 'queued');
+  assert.equal(r.job.jobType, 'Lockout');
+  assert.equal(r.stock, undefined);
+  assert.equal(r.testKeys, undefined);
+  const [w] = u.writes();
+  assert.equal(w.input.job.jobType, 'Lockout');
+  assert.deepEqual(w.input.job.keysUsed, []);
+  assert.equal(w.input.job.charge, 85);
+  for (const words of ['Lockout', 'car lockout', 'Lock-out', 'unlock']) {
+    const d = await u.call('add_job', { jobNumber: '261207-02', date: '2026-12-07', vehicle: { year: 2017, make: 'Honda', model: 'Accord' }, jobType: words, dryRun: true });
+    assert.equal(d.job.jobType, 'Lockout', words);
+  }
+  await u.client.close();
+});
+
 test('add_job with update: true changes the job on file, stock follows the difference', async () => {
   const u = await user();
   const r = await u.call('add_job', {

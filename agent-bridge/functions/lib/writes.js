@@ -143,7 +143,9 @@ const JOB_TYPE_ALIASES = {
   allkeyslost: 'All Keys Lost', akl: 'All Keys Lost', lostkeys: 'All Keys Lost', lostkey: 'All Keys Lost',
   diagnostics: 'Diagnostics', diagnostic: 'Diagnostics', diag: 'Diagnostics',
   ignitionlockrepair: 'Ignition/Lock Repair', ignitionrepair: 'Ignition/Lock Repair', lockrepair: 'Ignition/Lock Repair',
-  ignition: 'Ignition/Lock Repair', ignitionlock: 'Ignition/Lock Repair'
+  ignition: 'Ignition/Lock Repair', ignitionlock: 'Ignition/Lock Repair',
+  lockout: 'Lockout', lockouts: 'Lockout', lockedout: 'Lockout', carlockout: 'Lockout', vehiclelockout: 'Lockout',
+  autolockout: 'Lockout', unlock: 'Lockout', carunlock: 'Lockout', vehicleunlock: 'Lockout', keyslockedin: 'Lockout'
 };
 // The app's own job types where the words match one; anything else as written
 export const jobTypeName = t => JOB_TYPE_ALIASES[norm(t)] || String(t || '').trim();
