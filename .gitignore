@@ -9,3 +9,7 @@ ilco_by_make/
 # Key extraction: raw app dump and personal backups stay local
 data/raw/
 *Backup*.json
+
+# Rules tests: installed with npm ci
+tools/rules-test/node_modules/
+tools/rules-test/firestore-debug.log
