@@ -41,7 +41,16 @@ const SNAP = {
     { id: 'j1', completedAt: '2026-09-02T15:00:00Z', make: 'Jeep', model: 'Wagoneer', startYear: 2022, endYear: 2023, jobType: 'Add key', keysUsed: [{ pn: '8701', qty: 1 }], charge: 180 }
   ],
   purchases: [{ id: 'p1', date: '2026-10-18', vendor: 'Your Car Key Guys', pn: 'YCKG#0011', qty: 2, priceEach: 50, total: 100, invoice: 'INV-1001' }],
-  vendors: ['Keyless Ride', 'Your Car Key Guys']
+  vendors: ['Keyless Ride', 'Your Car Key Guys'],
+  // As buildAgentSnapshot() publishes them (agentVehicleWarnings), trimmed
+  vehicleWarnings: [
+    { id: 'rogue-bcm', level: 'stop', title: 'DO NOT PROGRAM until you read the BCM sticker', text: 'Key programming can brick some BCMs.', rogueBcmCheck: true,
+      appliesTo: [{ make: 'Nissan', model: 'Rogue', keyType: 'Proximity', startYear: 2014, endYear: 2018 }] },
+    { id: 'rogue-flip-key-recall', level: 'info', title: 'Recall 23V-093: flip (jackknife) key', text: 'The flip key can fold while driving.',
+      appliesTo: [{ make: 'Nissan', model: 'Rogue', keyType: 'Keyed Ignition', startYear: 2014, endYear: 2020 },
+        { make: 'Nissan', model: 'Rogue Sport', keyType: 'Keyed Ignition', startYear: 2017, endYear: 2022 }] }
+  ],
+  rogueBcmCheck: { rule: 'Ends 0A-4A = do not program.', parts: [{ pn: '284B1-4BA1A', verdict: 'stop', note: 'Early US Rogue BCM' }] }
 };
 
 function snapshotDocs(uid, snap, { parts = 2, dropPart = null } = {}) {
@@ -146,6 +155,25 @@ test('find_keys_for_vehicle: in-stock first, aliases and loose model names', asy
   assert.equal(chevy.note, undefined);   // "Silverado" starts "Silverado 1500"
   const loose = await call(c, 'find_keys_for_vehicle', { make: 'Chevy', model: '1500', year: 2010 });
   assert.match(loose.note, /close model names/);
+  await c.close();
+});
+
+test('find_keys_for_vehicle: the vehicle\'s warnings come first, by whole model name and year', async () => {
+  const c = await connect(base + '/mcp/' + TOKEN);
+  const rogue = await call(c, 'find_keys_for_vehicle', { make: 'nissan', model: 'rogue', year: 2016 });
+  assert.equal(Object.keys(rogue)[1], 'warnings');   // right after the vehicle, before the keys
+  assert.deepEqual(rogue.warnings.map(w => w.id), ['rogue-bcm', 'rogue-flip-key-recall']);
+  assert.equal(rogue.rogueBcmCheck.parts[0].pn, '284B1-4BA1A');
+  assert.equal(rogue.total, 0);   // warned even with no keys on file
+  const late = await call(c, 'find_keys_for_vehicle', { make: 'Nissan', model: 'Rogue', year: 2019 });
+  assert.deepEqual(late.warnings.map(w => w.id), ['rogue-flip-key-recall']);
+  assert.equal(late.rogueBcmCheck, undefined);
+  const sport = await call(c, 'find_keys_for_vehicle', { make: 'Nissan', model: 'Rogue Sport', year: 2016 });
+  assert.equal(sport.warnings, undefined);   // "Rogue Sport" is not "Rogue"; recall starts 2017
+  const all = await call(c, 'find_keys_for_vehicle', { make: 'Nissan', model: 'Rogue' });
+  assert.equal(all.warnings.length, 2);
+  const ford = await call(c, 'find_keys_for_vehicle', { make: 'Ford', model: 'F-150', year: 2019 });
+  assert.equal(ford.warnings, undefined);
   await c.close();
 });
 
