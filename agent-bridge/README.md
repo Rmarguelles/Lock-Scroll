@@ -157,7 +157,7 @@ and which do I have in stock?"*
 | `snapshot_info` | When the data was synced, counts, vendors, read or write access |
 | `search_keys` | Keys by part number, SKU, FCC ID, FID, OEM number, keyway, chip, type, buttons, vehicle words; a 4-digit word is a year |
 | `get_key` | Everything on one key, including each distributor version and its stock |
-| `find_keys_for_vehicle` | Keys for a make/model/year, in stock first, with Lishi tool and test keys |
+| `find_keys_for_vehicle` | Keys for a make/model/year, in stock first, with Lishi tool and test keys, plus the app's warnings for that vehicle (e.g. the 2014-2018 Nissan Rogue BCM check) |
 | `get_inventory` | Stock on hand, or what is at or below a count (reorder list) |
 | `list_jobs` | Job history with keys used, equipment, amount charged |
 | `list_purchases` | Purchases by date, vendor, invoice/order number or part number |

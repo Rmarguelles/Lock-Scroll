@@ -192,6 +192,15 @@ export function getKey(snap, { pn }) {
 }
 
 // ---- find_keys_for_vehicle ------------------------------------------------
+// The app's warnings for a vehicle (snapshot vehicleWarnings, e.g. the 2014-
+// 2018 Nissan Rogue BCM that key programming can brick), for the whole model
+// name only: "Rogue" is not "Rogue Sport". Without a year, every one for the
+// model. Each says which key type and years it applies to.
+function vehicleWarnings(snap, mk, md, y) {
+  return (snap.vehicleWarnings || []).filter(w => (w.appliesTo || []).some(a =>
+    makeKey(a.make) === mk && norm(a.model) === md && (!y || (a.startYear <= y && a.endYear >= y))));
+}
+
 export function findKeysForVehicle(snap, { make, model, year }) {
   const mk = makeKey(make);
   const md = norm(model);
@@ -209,8 +218,12 @@ export function findKeysForVehicle(snap, { make, model, year }) {
   let hits = snap.keys.filter(k => (k.vehicles || []).some(v => fits(v, false)));
   if (!hits.length) { loose = true; hits = snap.keys.filter(k => (k.vehicles || []).some(v => fits(v, true))); }
   hits.sort((a, b) => ((b.stock || 0) > 0) - ((a.stock || 0) > 0) || String(a.keyType || '').localeCompare(String(b.keyType || '')));
+  const warnings = vehicleWarnings(snap, mk, md, y);
   return compact({
     vehicle: [make, model, y].filter(Boolean).join(' '),
+    // Before the keys, so an agent reads them first
+    warnings,
+    rogueBcmCheck: warnings.some(w => w.rogueBcmCheck) ? snap.rogueBcmCheck : null,
     note: loose ? 'No exact model match; these are close model names. Check the ranges.' : null,
     total: hits.length,
     keys: hits.map(k => compact({

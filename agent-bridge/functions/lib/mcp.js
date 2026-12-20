@@ -15,6 +15,7 @@ const INSTRUCTIONS = [
   'Part numbers are matched without case, spaces or dashes. A distributor SKU such as "YCKG#0011" is a part number. Some keys answer to more than one SKU (otherPns).',
   'A key can carry several FIDs (fids), one per FCC ID its board covers; fid is the one it is filed under.',
   'To find a key for a car use find_keys_for_vehicle; for anything else use search_keys, then get_key for the full record.',
+  'find_keys_for_vehicle may return warnings for the vehicle (e.g. a 2014-2018 Nissan Rogue BCM that key programming can permanently damage). Tell the user every warning before anything else, and never suggest programming past a stop warning.',
   'A key from a distributor listing lists its versions (e.g. OEM Board OEM Shell, OEM Recased (No Logo), New Aftermarket) under prices[].options; option.key is the part number that version is filed under. An OEM version carries the make\'s logo (logo, e.g. "GMC logo"); a recased or aftermarket (No Logo) version has none.',
   'Prices are in US dollars. Stock is units on hand. When the user has set up stock locations in the app, stockAt says where that stock is kept (e.g. {"Van": 2, "Garage": 5}; "Not placed" is stock not put in a location yet), so you can tell whether a key is in the van.',
   'Purchases added with add_purchase stay on order (list_purchases, onOrder) until receive_purchase records what arrived.'
@@ -124,7 +125,7 @@ export function buildServer({ getData, access, store }) {
 
   server.registerTool('find_keys_for_vehicle', {
     title: 'Keys for a vehicle',
-    description: 'Keys that fit a vehicle, in-stock first, with price, chip, keyway, Lishi tool, emergency blade and test keys on hand. Model names match without spaces or dashes (F150 = F-150).',
+    description: 'Keys that fit a vehicle, in-stock first, with price, chip, keyway, Lishi tool, emergency blade and test keys on hand, plus any warnings for that vehicle (level stop = do not program until the check passes; rogueBcmCheck gives the BCM part-number rule and list). Model names match without spaces or dashes (F150 = F-150).',
     inputSchema: {
       make: z.string().describe('e.g. "Ford", "Chevy", "Toyota"'),
       model: z.string().describe('e.g. "F-150", "Grand Cherokee"'),

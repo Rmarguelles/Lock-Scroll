@@ -33,6 +33,13 @@ numbers in the same commit:
   `vehicleEntryInEra()` / `yearInVehicleEra()`. The Ilco Guide screens are
   gone; the `ilcoRef` / `ilcoReviewQueue` stores still load and sync so no
   data is lost, and `parseIlcoReferenceText()` stays for Paste Vehicle List.
+- Vehicle warnings (`VEHICLE_WARNINGS`: make, model, key type, years) show on
+  the year grid, the year page and the key detail of a key that fits, and go
+  to agents in the snapshot (`vehicleWarnings`, returned by
+  `find_keys_for_vehicle`). Models match whole ("Rogue" is not "Rogue Sport").
+  The 2014-2018 Nissan Rogue one links to the BCM check (`rogueBcmPanel`,
+  `ROGUE_BCM_PARTS`, `checkRogueBcmNumber()`); it is reference data in code,
+  not a store.
 - Jobs: both the vehicle-page flow (`saveJobComplete()`) and the Jobs page
   form (`saveJobForm()`, records carry `year`) write `jobHistory`. Money is
   `charge`, `partsCost`, `otherCost`, `net`; read them through

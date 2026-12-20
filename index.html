@@ -4683,7 +4683,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v307</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v308</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -4905,6 +4905,16 @@
         </div>
     </div>
     <div class="vehicle-list" id="autelIKeyReviewList"></div>
+</div>
+
+<!-- Nissan Rogue BCM check: opened from the red warning on a 2014-2018 Rogue
+     year page or key. Above the key detail panel (220), which also links here. -->
+<div class="vehicle-panel" id="rogueBcmPanel" style="z-index:260;">
+    <div class="vehicle-header" style="background:linear-gradient(135deg, #7a1010 0%, var(--card) 100%);">
+        <button class="back-btn" onclick="closeRogueBcmPanel()">←</button>
+        <div class="vehicle-title">⚠️ Nissan Rogue BCM Check</div>
+    </div>
+    <div class="vehicle-list" id="rogueBcmContent"></div>
 </div>
 
 
@@ -5430,7 +5440,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v307</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v308</p>
         </div>
 
         <div class="settings-section">
@@ -5442,7 +5452,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v307<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v308<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -8977,6 +8987,10 @@ function buildAgentSnapshot() {
         owner: currentUser ? currentUser.email : null,
         keys: keys,
         renamedPns: Object.assign({}, pnSupersessions),
+        // Warnings agents pass on with a vehicle (find_keys_for_vehicle), and
+        // the Rogue BCM list the BCM warnings point to
+        vehicleWarnings: agentVehicleWarnings(),
+        rogueBcmCheck: agentRogueBcmCheck(),
         // One row per test key part number with that PN's own stock (test
         // keys are counted by PN); a keyway with no linked key reports its
         // keyway-level count
@@ -16141,6 +16155,7 @@ function openKey(idx, fromFcc = false, fromFid = false, fromFidDetail = false) {
     }
 
     let html = `
+        ${keyVehicleWarningsHtml(key)}
         ${discontinuedBannerHtml}
         ${fidHtml}
         ${iKeyHtml}
@@ -21311,6 +21326,7 @@ function goHome() {
     document.getElementById('antiqueDetailPanel').classList.remove('on');
     document.getElementById('antiqueInventoryPanel').classList.remove('on');
     document.getElementById('autelIKeyReviewPanel').classList.remove('on');
+    document.getElementById('rogueBcmPanel').classList.remove('on');
     // Close tools panels
     document.getElementById('toolsPanel').classList.remove('on');
     document.getElementById('programmersPanel').classList.remove('on');
@@ -29279,7 +29295,7 @@ function renderVehicleYearGrid(make, model) {
     const years = getVehicleYearsForType(make, model, keyType);
     const filterYear = parseInt(document.getElementById('vehicleYearFilter').value) || 0;
 
-    let html = '';
+    let html = vehicleGridWarningsHtml(make, model, keyType);
     if (!years.length) {
         html += '<div style="text-align:center;color:var(--dim);padding:24px;">No years yet</div>';
     } else {
@@ -29712,6 +29728,470 @@ function autelIKeyFlagHtml(make, model, keyType, year) {
         </div>`;
 }
 
+// ===================== VEHICLE WARNINGS =====================
+// Warnings a vehicle carries wherever it is looked up: the year grid, the year
+// page, and the key detail of a key that fits. Each applies to a make, model
+// and key type ('Proximity' or 'Keyed Ignition', as normalizeKeyType() gives
+// it) over a year range. Models compare whole: "Rogue" is not "Rogue Sport" or
+// "Rogue Select". They go to AI agents in the snapshot as vehicleWarnings.
+// level: 'stop' (big red), 'caution' (amber), 'info' (blue). Text is plain;
+// **x** shows bold. panel: 'rogueBcm' links to the Rogue BCM check.
+const VEHICLE_WARNINGS = [
+    {
+        id: 'rogue-bcm', level: 'stop', panel: 'rogueBcm',
+        applies: [{ make: 'Nissan', model: 'Rogue', keyType: 'Proximity', startYear: 2014, endYear: 2018 }],
+        title: 'DO NOT PROGRAM until you read the BCM sticker',
+        short: 'Key programming can permanently kill ("brick") some BCMs on the 2014–2018 Rogue with push-to-start. Read the BCM part number behind the glove box before you plug in.',
+        lines: [
+            'Read the part number on the BCM sticker **behind the glove box** before you connect any tool.',
+            'Ends in **0A–4A**, or on the list: **do not program, not even Add Key**. Send it to a Nissan dealer.',
+            'Don\'t count on the programmer to warn you: tool warning lists differ, miss some BCMs and are easy to click past.',
+            'A bricked BCM means no start until a Nissan dealer replaces it, sometimes with the ECM too. Dealer CONSULT has bricked these as well.'
+        ]
+    },
+    {
+        id: 'rogue-bcm-keyed', level: 'caution', panel: 'rogueBcm',
+        applies: [{ make: 'Nissan', model: 'Rogue', keyType: 'Keyed Ignition', startYear: 2014, endYear: 2018 }],
+        title: 'Read the BCM sticker first',
+        short: 'Keyed-ignition Rogues are reported safe by tool makers, but S-trim BCMs such as 284B1-4BA0B are on tool warning lists. Check the number behind the glove box before you program. The 2014–2015 Rogue Select (the older body) is not part of this.'
+    },
+    {
+        id: 'rogue-sport-bcm', level: 'caution', panel: 'rogueBcm',
+        applies: [{ make: 'Nissan', model: 'Rogue Sport', keyType: 'Proximity', startYear: 2017, endYear: 2019 }],
+        title: 'Read the BCM sticker',
+        short: 'Not on any brick list found: its catalog BCMs (284B1-4BA6A / 4BA6B) are past the 0A–4A range. Its twin, the Qashqai, has BCMs on the list, so check the number before you program.'
+    },
+    {
+        id: 'rogue-flip-key-recall', level: 'info',
+        applies: [
+            { make: 'Nissan', model: 'Rogue', keyType: 'Keyed Ignition', startYear: 2014, endYear: 2020 },
+            { make: 'Nissan', model: 'Rogue Sport', keyType: 'Keyed Ignition', startYear: 2017, endYear: 2022 }
+        ],
+        title: 'Recall 23V-093: flip (jackknife) key',
+        short: 'The flip key can fold while driving and shut the engine off. The free dealer fix puts a spacer in each flip key and deactivates any key not brought in, so a key you make now can stop working once the recall is done. Check the VIN for an open recall.',
+        link: { label: 'NHTSA recall lookup', url: 'https://www.nhtsa.gov/recalls' }
+    }
+];
+
+const VEHICLE_WARNING_STYLES = {
+    stop: { tag: '🛑 STOP', color: '#ff5a6e', bg: '#b00020' },
+    caution: { tag: '⚠️ CAUTION', color: '#f0ad4e', bg: 'rgba(240,173,78,0.14)' },
+    info: { tag: 'ℹ️ RECALL', color: 'var(--accent)', bg: 'rgba(0,212,255,0.10)' }
+};
+
+const warningModelKey = s => String(s == null ? '' : s).toLowerCase().replace(/[^a-z0-9]/g, '');
+const warningHtml = s => escapeJobText(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+const warningPlain = s => String(s || '').replace(/\*\*/g, '');
+
+// Warnings for a make and model, narrowed to a key type and a year when given
+// (a year of 'all' or null: any year the warning covers). Each hit carries the
+// range that matched.
+function vehicleWarningsFor(make, model, keyType, year) {
+    const mk = warningModelKey(make), md = warningModelKey(model);
+    return VEHICLE_WARNINGS.map(w => {
+        const a = w.applies.find(r => warningModelKey(r.make) === mk && warningModelKey(r.model) === md &&
+            (!keyType || r.keyType === keyType) &&
+            (typeof year !== 'number' || (year >= r.startYear && year <= r.endYear)));
+        return a ? { w, a } : null;
+    }).filter(Boolean);
+}
+
+function vehicleWarningRangeLabel(a) {
+    return `${a.make} ${a.model} ${a.startYear}–${a.endYear} · ${a.keyType === 'Proximity' ? 'push-to-start' : 'keyed ignition'}`;
+}
+
+// The way on from a warning: the BCM check, or an outside page
+function vehicleWarningActionHtml(w, onRed) {
+    if (w.panel === 'rogueBcm') {
+        return `<button onclick="event.stopPropagation();openRogueBcmPanel()" style="margin-top:10px;width:100%;padding:${onRed ? '12px' : '9px'};background:${onRed ? '#fff' : 'var(--bg)'};color:${onRed ? '#b00020' : '#f0ad4e'};border:${onRed ? 'none' : '1px solid #f0ad4e'};border-radius:8px;font-size:${onRed ? '14px' : '13px'};font-weight:800;cursor:pointer;">Check the BCM part number →</button>`;
+    }
+    if (w.link) {
+        return `<a href="${escapeJobText(w.link.url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="display:inline-block;margin-top:8px;font-size:12px;font-weight:700;color:var(--accent);">${escapeJobText(w.link.label)} ↗</a>`;
+    }
+    return '';
+}
+
+// One warning, full size: the year page. A stop warning is the big red box.
+function vehicleWarningBoxHtml({ w, a }) {
+    const st = VEHICLE_WARNING_STYLES[w.level] || VEHICLE_WARNING_STYLES.info;
+    if (w.level === 'stop') {
+        return `
+        <div style="margin-bottom:12px;padding:14px 16px;background:#b00020;border:2px solid #ff5a6e;border-radius:10px;color:#fff;box-shadow:0 0 0 3px rgba(176,0,32,0.25);">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;opacity:0.9;">🛑 ${escapeJobText(vehicleWarningRangeLabel(a))}</div>
+            <div style="font-size:19px;font-weight:800;margin-top:4px;line-height:1.25;">${warningHtml(w.title)}</div>
+            <ul style="margin:8px 0 0;padding-left:18px;font-size:13px;line-height:1.45;">
+                ${(w.lines || [w.short]).map(l => `<li style="margin-bottom:3px;">${warningHtml(l)}</li>`).join('')}
+            </ul>
+            ${vehicleWarningActionHtml(w, true)}
+        </div>`;
+    }
+    return `
+        <div style="margin-bottom:12px;padding:12px 14px;background:${st.bg};border:1px solid ${st.color};border-left-width:4px;border-radius:10px;">
+            <div style="font-size:11px;font-weight:700;color:${st.color};text-transform:uppercase;letter-spacing:0.5px;">${st.tag} · ${escapeJobText(vehicleWarningRangeLabel(a))}</div>
+            <div style="font-size:15px;font-weight:700;color:var(--text);margin-top:3px;">${warningHtml(w.title)}</div>
+            <div style="font-size:12px;color:var(--text);margin-top:4px;line-height:1.45;">${warningHtml(w.short)}</div>
+            ${vehicleWarningActionHtml(w, false)}
+        </div>`;
+}
+
+// One warning, compact: the year grid and the key detail. A stop warning is
+// red and opens the BCM check from anywhere on it.
+function vehicleWarningStripHtml({ w, a }) {
+    const st = VEHICLE_WARNING_STYLES[w.level] || VEHICLE_WARNING_STYLES.info;
+    const red = w.level === 'stop';
+    const open = w.panel === 'rogueBcm' ? ' onclick="openRogueBcmPanel()"' : '';
+    return `
+        <div${open} style="margin:0 0 12px;padding:10px 14px;background:${st.bg};${red ? 'color:#fff;' : `border:1px solid ${st.color};border-left-width:4px;`}border-radius:10px;${open ? 'cursor:pointer;' : ''}">
+            <div style="font-size:11px;font-weight:700;${red ? '' : `color:${st.color};`}text-transform:uppercase;letter-spacing:0.5px;">${st.tag} · ${escapeJobText(vehicleWarningRangeLabel(a))}</div>
+            <div style="font-size:14px;font-weight:800;margin-top:2px;${red ? '' : 'color:var(--text);'}">${warningHtml(w.title)}</div>
+            <div style="font-size:12px;margin-top:3px;line-height:1.4;${red ? 'opacity:0.95;' : 'color:var(--text);'}">${warningHtml(w.short)}</div>
+            ${w.panel === 'rogueBcm'
+                ? `<div style="font-size:12px;font-weight:800;margin-top:6px;${red ? '' : 'color:#f0ad4e;'}text-decoration:underline;">Check the BCM part number →</div>`
+                : vehicleWarningActionHtml(w, false)}
+        </div>`;
+}
+
+// Year page: the warnings for this year (every year the warning covers when
+// the page is "All years")
+function vehicleYearWarningsHtml(make, model, keyType, year) {
+    return vehicleWarningsFor(make, model, keyType, typeof year === 'number' ? year : null).map(vehicleWarningBoxHtml).join('');
+}
+
+// Year grid: every warning for the model and key type, with its years
+function vehicleGridWarningsHtml(make, model, keyType) {
+    return vehicleWarningsFor(make, model, keyType, null).map(vehicleWarningStripHtml).join('');
+}
+
+// Key detail: warnings for the vehicles a key fits, by its own key type, when
+// the key's application starts inside the warning's years: a 2008-2015 key for
+// the older Rogue body does not pick up the 2014-2018 warning, a 2014-2022 one does
+function keyVehicleWarningsHtml(key) {
+    if (!key) return '';
+    const keyType = normalizeKeyType(key.keyType);
+    const seen = new Set();
+    const hits = [];
+    (key.vehicles || []).forEach(v => {
+        vehicleWarningsFor(v.make, v.model, keyType, parseInt(v.startYear) || 0).forEach(hit => {
+            if (seen.has(hit.w.id)) return;
+            seen.add(hit.w.id);
+            hits.push(hit);
+        });
+    });
+    return hits.map(vehicleWarningStripHtml).join('');
+}
+
+// ===================== NISSAN ROGUE BCM CHECK =====================
+// 2014-2018 Rogue (T32) with push-to-start: on some BCMs, key programming
+// erases every key and the BCM never comes back. Researched December 2026 from
+// tool warning screens (OBDStar, Lonsdor, Smart Pro, Autel), locksmith guides,
+// forum reports and Nissan parts catalogs. Not a Nissan document and not field-
+// verified. verdict: 'stop' do not program; 'caution' conflicting reports;
+// 'ok' 5A and up, on no warning list; 'unknown' the 0A-4A rule does not cover it.
+const ROGUE_BCM_PARTS = [
+    { pn: '284B1-3ZP0A', verdict: 'stop', note: 'Tool warning-screen blacklist (Qashqai / X-Trail / Rogue)' },
+    { pn: '284B1-4CB0A', verdict: 'stop', note: 'Tool warning-screen blacklist' },
+    { pn: '284B1-4CB1A', verdict: 'stop', note: 'Tool warning-screen blacklist' },
+    { pn: '284B1-4CB2A', verdict: 'stop', note: 'Tool warning-screen blacklist' },
+    { pn: '284B1-4CB3A', verdict: 'stop', note: 'Tool warning-screen blacklist' },
+    { pn: '284B1-4CB4A', verdict: 'stop', note: 'Tool warning-screen blacklist' },
+    { pn: '284B1-4CB5A', verdict: 'stop', note: 'Blacklisted on tool screens even though it ends in 5A. A newer guide calls 5A and up safe; the blacklist wins.' },
+    { pn: '284B1-4CE1A', verdict: 'stop', note: 'Tool warning-screen blacklist' },
+    { pn: '284B5-4CB0C', verdict: 'stop', note: 'On the original research list; no other source found names it' },
+    { pn: '284B1-4BY1A', verdict: 'stop', note: 'On the original research list; ends in 1A' },
+    { pn: '284B1-4BA0A', years: '2014–2015 SV/SL', verdict: 'stop', note: 'Early US Rogue BCM; on tool warning lists' },
+    { pn: '284B1-4BA0B', years: '2014–2015 S', verdict: 'stop', note: 'Early US Rogue BCM; on a tool warning list' },
+    { pn: '284B1-4BA1A', years: '2014–2016', verdict: 'stop', note: 'Early US Rogue BCM; forum reports of bricking' },
+    { pn: '284B1-4BA1B', years: '2014–2017 S', verdict: 'stop', note: 'Early US Rogue BCM; listed as affected by a BCM parts seller' },
+    { pn: '284B1-4BA2A', years: '2015–2016', verdict: 'stop', note: 'Early US Rogue BCM' },
+    { pn: '284B1-4BA2B', verdict: 'stop', note: 'Early US Rogue BCM; listed as affected by a BCM parts seller' },
+    { pn: '284B1-4BA4A', verdict: 'stop', note: 'Early US Rogue BCM; replaced by 4BA5A in the Nissan catalog' },
+    { pn: '284B1-4BA5A', years: '2014–2018 (replacement)', verdict: 'caution', note: 'Nissan\'s replacement for 4BA0A–4BA4A. Ends in 5A, so the rule says OK, but a BCM parts seller and a repair shop list it as high risk, and a forum post says it "might work fine or get bricked".' },
+    { pn: '284B1-4BA5B', years: '2014–2017 S (replacement)', verdict: 'caution', note: 'Nissan\'s replacement for 4BA0B–4BA2B. Same conflict as 4BA5A.' },
+    { pn: '284B1-4BA6A', years: '2016–2018 Rogue, 2017–2019 Rogue Sport', verdict: 'ok', note: 'On no warning list found' },
+    { pn: '284B1-4BA6B', years: '2016–2018 Rogue, 2017–2019 Rogue Sport', verdict: 'ok', note: 'On no warning list found' },
+    { pn: '284B1-4BA8A', years: '2017–2019', verdict: 'ok', note: 'On no warning list found' },
+    { pn: '284B1-4BA8B', years: '2017–2019', verdict: 'ok', note: 'On no warning list found' },
+    { pn: '284B1-4BA9A', years: '2018 and later', verdict: 'ok', note: 'On no warning list found' },
+    { pn: '284B1-7FL0A', years: '2018–2019', verdict: 'unknown', note: 'A newer BCM. It ends in 0A, but the 0A–4A rule was written for the 4BA / 4CB / 4CE / 3ZP BCMs and no warning list names it. Not confirmed either way.' }
+];
+// The BCMs the 0A-4A rule was written for (the three characters after 284B1-)
+const ROGUE_BCM_RULE_SERIES = ['4BA', '4CB', '4CE', '3ZP', '4BY'];
+const ROGUE_BCM_RULE_TEXT = 'Read the BCM part number on the sticker behind the glove box before connecting any tool; tool warnings are not enough. ' +
+    'For the 284B1-4BA / 4CB / 4CE / 3ZP BCMs, a number ending 0A-4A (or 0-4 with another letter) = do not program, All Keys Lost or Add Key: refer to a Nissan dealer. ' +
+    '5A and up = generally OK, except 284B1-4CB5A (blacklisted on tool screens) and 284B1-4BA5A / 4BA5B (conflicting reports, treat as high risk). ' +
+    'Other BCM numbers (e.g. 284B1-7FL0A) are not covered by the rule. Even dealer CONSULT and NASTF PIN have bricked affected BCMs. ' +
+    'Before programming one that passes: battery maintainer on, every key the customer has present (programming erases all keys), never click past a tool BCM warning. ' +
+    'Researched December 2026 from tool warning screens, locksmith guides, forum reports and Nissan parts catalogs; not a Nissan document, not field-verified.';
+
+const ROGUE_BCM_VERDICTS = {
+    stop: { label: '🛑 DO NOT PROGRAM', bg: '#b00020', advice: 'Not even Add Key. Send it to a Nissan dealer.' },
+    caution: { label: '⚠️ CONFLICTING REPORTS', bg: '#8a5a00', advice: 'Treat it as high risk. Program only if your tool shows no BCM warning and the customer accepts the risk; otherwise send it to a Nissan dealer.' },
+    ok: { label: '✅ ON NO WARNING LIST', bg: '#1d6b35', advice: 'Generally OK by the 5A-and-up rule. Not a guarantee: go through "Before you program" below.' },
+    unknown: { label: '❓ NOT COVERED', bg: '#4a4f57', advice: 'Not a green light. Check for a BCM warning on your tool and ask its tech support before you program; when in doubt, send it to a Nissan dealer.' }
+};
+
+let rogueBcmMessageKind = 'stop';
+
+const rogueBcmKey = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '')
+    // The digit before the last letter: an O typed for 0, an I for 1
+    .replace(/^(.*[0-9A-Z]{3})([OI])([A-Z])$/, (m, head, d, letter) => head + (d === 'O' ? '0' : '1') + letter);
+
+// A BCM number as typed ("284B1-4BA1A", "284b1 4ba1a" or just "4BA1A") ->
+// { verdict, pn, reason, part }; null while it is still being typed;
+// { verdict: 'notbcm' } for something that is not a BCM number
+function checkRogueBcmNumber(text) {
+    const k = rogueBcmKey(text);
+    if (!k) return null;
+    const full = k.match(/^284B(\d)([0-9A-Z]{3})(\d)([A-Z])$/);
+    const short = !full && k.match(/^([0-9A-Z]{3})(\d)([A-Z])$/);
+    if (!full && !short) {
+        const typing = '284B'.startsWith(k) || (k.startsWith('284B') && k.length < 10) || (!k.startsWith('284') && k.length < 5);
+        return typing ? null : { verdict: 'notbcm' };
+    }
+    const [series, digit, letter] = full ? [full[2], +full[3], full[4]] : [short[1], +short[2], short[3]];
+    const tail = series + digit + letter;
+    const part = ROGUE_BCM_PARTS.find(p => full ? rogueBcmKey(p.pn) === k : rogueBcmKey(p.pn).endsWith(tail));
+    if (part) return { verdict: part.verdict, pn: part.pn, part, reason: part.note };
+    const pn = full ? `284B${full[1]}-${tail}` : tail;
+    if (ROGUE_BCM_RULE_SERIES.includes(series)) {
+        if (digit <= 4) {
+            return { verdict: 'stop', pn, reason: `Not on the list by name, but it ends in ${digit}${letter}: ${letter === 'A' ? 'inside the 0A–4A range' : 'the same early 0–4 range as 0A–4A'}.` };
+        }
+        return { verdict: 'ok', pn, reason: `On no warning list, and it ends in ${digit}${letter}, past the 0A–4A range.` };
+    }
+    return { verdict: 'unknown', pn, reason: `On no list, and the 0A–4A rule was written for the 4BA / 4CB / 4CE / 3ZP BCMs, so it says nothing about ${series}.` };
+}
+
+function openRogueBcmPanel() {
+    renderRogueBcmPanel();
+    const panel = document.getElementById('rogueBcmPanel');
+    panel.classList.add('on');
+    panel.scrollTop = 0;
+}
+
+function closeRogueBcmPanel() {
+    document.getElementById('rogueBcmPanel').classList.remove('on');
+}
+
+const ROGUE_BCM_CARD = 'background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:12px;';
+const ROGUE_BCM_H = 'font-size:14px;font-weight:800;color:var(--text);margin-bottom:8px;';
+const ROGUE_BCM_UL = 'margin:0;padding-left:18px;font-size:13px;line-height:1.5;color:var(--text);';
+
+function renderRogueBcmPanel() {
+    const li = items => items.map(t => `<li style="margin-bottom:4px;">${warningHtml(t)}</li>`).join('');
+    const sources = [
+        ['KeySolved: Nissan key programming guide (0A–4A rule, list)', 'https://keysolved.com/blog/nissan-key-programming-complete-guide'],
+        ['key-programmer.org: Where to find the Nissan black BCM list', 'http://www.key-programmer.org/2022/03/24/where-to-find-nissan-black-bcm-list/'],
+        ['Digital Kaos: Qashqai / X-Trail / Rogue BCMs that are dangerous', 'https://www.digital-kaos.co.uk/forums/archive/index.php/t-776775.html'],
+        ['Go-Parts: 2014–2016 Rogue BCM programming risk', 'https://www.go-parts.com/garage/body-control-module-nissan-rogue-nissan-x-trail-2014-2016'],
+        ['uOBDII: 2016 Rogue All Keys Lost tool review', 'https://blog.uobdii.com/nissan-rogue-2016-all-keys-lost-programming-tool-review/'],
+        ['Nissan parts catalog: Rogue BCM numbers and replacements', 'https://www.nissanpartsdeal.com/oem-nissan-rogue-body_control_module.html'],
+        ['NHTSA recall 23V-093 (flip key)', 'https://static.nhtsa.gov/odi/rcl/2023/RCLRPT-23V093-9061.PDF']
+    ];
+    document.getElementById('rogueBcmContent').innerHTML = `
+        <div style="padding:14px 16px;background:#b00020;border:2px solid #ff5a6e;border-radius:12px;color:#fff;margin-bottom:12px;">
+            <div style="font-size:11px;font-weight:700;letter-spacing:0.6px;text-transform:uppercase;opacity:0.9;">2014–2018 Nissan Rogue (T32) · push-to-start</div>
+            <div style="font-size:19px;font-weight:800;margin-top:4px;line-height:1.25;">Some BCMs die for good when you program a key</div>
+            <div style="font-size:13px;line-height:1.5;margin-top:8px;">Nissan key programming starts by erasing every key in the BCM. On an affected BCM that is where it dies: no key detected, no start, and it may stop answering the tool. It has happened with dealer CONSULT and NASTF PIN too, not just aftermarket tools.</div>
+        </div>
+
+        <div style="${ROGUE_BCM_CARD}border-color:#ff5a6e;">
+            <div style="${ROGUE_BCM_H}">1 · Read the sticker before you plug in</div>
+            <ul style="${ROGUE_BCM_UL}">${li([
+                'Drop the glove box. The BCM sits behind it; its label carries the part number, starting **284B1** (e.g. 284B1 4BA1A).',
+                'Read it by eye. Don\'t rely on the programmer: warning lists differ by tool (Autel and OBDStar keep blacklists; Xhorse support is unconfirmed), miss some BCMs, and are easy to click past.'
+            ])}</ul>
+            <input type="text" id="rogueBcmInput" oninput="onRogueBcmInput()" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                placeholder="Type the BCM number, e.g. 284B1-4BA1A or 4BA1A"
+                style="width:100%;margin-top:10px;padding:12px;background:var(--bg);border:2px solid var(--accent);border-radius:8px;color:var(--text);font-size:16px;font-family:monospace;box-sizing:border-box;text-transform:uppercase;">
+            <div id="rogueBcmVerdict" style="margin-top:10px;"></div>
+        </div>
+
+        <div style="${ROGUE_BCM_CARD}">
+            <div style="${ROGUE_BCM_H}">The rule</div>
+            <ul style="${ROGUE_BCM_UL}">${li([
+                'Last two characters **0A, 1A, 2A, 3A or 4A: do not program.** 5A and up: generally OK. (A Nissan bulletin as quoted by tool makers; the bulletin itself wasn\'t found.)',
+                '**284B1-4CB5A** is blacklisted on tool screens even though it ends in 5A.',
+                '**284B1-4BA5A / 4BA5B**, Nissan\'s replacements for the early BCMs, are listed as high risk by a BCM parts seller and a repair shop. Conflicting: treat as high risk.',
+                'The rule covers the 284B1-**4BA**, **4CB**, **4CE** and **3ZP** BCMs. Newer numbers such as 284B1-7FL0A aren\'t covered either way.'
+            ])}</ul>
+        </div>
+
+        <div style="${ROGUE_BCM_CARD}">
+            <div style="${ROGUE_BCM_H}">BCM list</div>
+            <div id="rogueBcmList"></div>
+        </div>
+
+        <div style="${ROGUE_BCM_CARD}">
+            <div style="${ROGUE_BCM_H}">On the list, or not sure</div>
+            <ul style="${ROGUE_BCM_UL}">${li([
+                '**Don\'t program, not even Add Key.** Nissan erases all keys at the start of both, which is when the BCM dies. Some guides call Add Key with a working key safe; sources conflict, so don\'t.',
+                'Refer the customer to a Nissan dealer. A text for them is below.'
+            ])}</ul>
+        </div>
+
+        <div style="${ROGUE_BCM_CARD}">
+            <div style="${ROGUE_BCM_H}">Before you program (5A and up, on no list)</div>
+            <ul style="${ROGUE_BCM_UL}">${li([
+                'Tell the customer the risk before you start, and write it in the job notes.',
+                'Battery maintainer on. A voltage drop partway through is a reported way to lock up a Nissan BCM.',
+                'Get **every key** the customer has. Programming erases all of them; any key not there stops working.',
+                'If your tool shows a BCM warning, stop. Never click past it.',
+                'One forum report (unconfirmed): have the steering lock locked before you start.'
+            ])}</ul>
+        </div>
+
+        <div style="${ROGUE_BCM_CARD}">
+            <div style="${ROGUE_BCM_H}">If it bricks</div>
+            <ul style="${ROGUE_BCM_UL}">${li([
+                'No key detected, no start; the BCM may not answer the tool.',
+                'Reported fixes: a new BCM programmed online by a Nissan dealer (CONSULT), in some reports with a new ECM and steering lock too, since a dealer can\'t reset a used ECM.',
+                'A replacement BCM isn\'t plug-and-play. Some shops clone the original BCM\'s data to a replacement; no reliable report was found of bringing a bricked one back.'
+            ])}</ul>
+        </div>
+
+        <div style="${ROGUE_BCM_CARD}">
+            <div style="${ROGUE_BCM_H}">Tell the customer</div>
+            <div style="display:flex;gap:8px;">
+                <button id="rogueBcmMsgStop" onclick="showRogueBcmMessage('stop')" style="flex:1;padding:9px 4px;border:1px solid #ff5a6e;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">On the list: dealer</button>
+                <button id="rogueBcmMsgGo" onclick="showRogueBcmMessage('go')" style="flex:1;padding:9px 4px;border:1px solid #1d6b35;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;">Not on the list: going ahead</button>
+            </div>
+            <textarea id="rogueBcmMsgText" rows="8" style="width:100%;margin-top:10px;padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;line-height:1.45;resize:vertical;box-sizing:border-box;font-family:inherit;"></textarea>
+            <div style="display:flex;gap:8px;margin-top:8px;">
+                <button onclick="copyRogueBcmMessage()" style="flex:1;padding:10px;background:var(--accent);border:none;border-radius:8px;color:#000;font-size:13px;font-weight:700;cursor:pointer;">📋 Copy</button>
+                ${navigator.share ? '<button onclick="shareRogueBcmMessage()" style="flex:1;padding:10px;background:var(--bg);border:1px solid var(--accent);border-radius:8px;color:var(--accent);font-size:13px;font-weight:700;cursor:pointer;">📤 Share</button>' : ''}
+            </div>
+        </div>
+
+        <div style="${ROGUE_BCM_CARD}">
+            <div style="${ROGUE_BCM_H}">Other Rogues</div>
+            <ul style="${ROGUE_BCM_UL}">${li([
+                '**Keyed ignition 2014–2018 Rogue:** reported safe by tool makers, but S-trim BCMs such as 284B1-4BA0B are on tool warning lists. Read the sticker anyway.',
+                '**Rogue Sport 2017–2019:** not flagged. Its catalog BCMs are 284B1-4BA6A / 4BA6B, past the 0A–4A range. Its twin, the Qashqai, has BCMs on the list, so read the sticker.',
+                '**Rogue Select 2014–2015** is the older Rogue body and is not part of this.',
+                '**Recall 23V-093** (2014–2020 Rogue, 2017–2022 Rogue Sport with a flip key): the flip key can fold while driving. The free dealer fix puts a spacer in each flip key and deactivates any key not brought in, so a key you make before the recall is done can stop working. Check the VIN at nhtsa.gov/recalls.'
+            ])}</ul>
+        </div>
+
+        <div style="${ROGUE_BCM_CARD}">
+            <div style="${ROGUE_BCM_H}">Where this comes from</div>
+            <div style="font-size:12px;color:var(--dim);line-height:1.5;margin-bottom:8px;">Researched December 2026 from tool warning screens, locksmith guides, forum reports and Nissan parts catalogs. Not a Nissan document, and not field-verified yet. Sources differ on the years: some say 2014–2017, most say 2014–2018.</div>
+            ${sources.map(([label, url]) => `<a href="${escapeJobText(url)}" target="_blank" rel="noopener" style="display:block;font-size:12px;color:var(--accent);margin-bottom:6px;">${escapeJobText(label)} ↗</a>`).join('')}
+        </div>`;
+    onRogueBcmInput();
+    showRogueBcmMessage(rogueBcmMessageKind);
+}
+
+// The verdict for what is typed, and the list narrowed to it. Only these two
+// parts redraw, so the box keeps its focus.
+function onRogueBcmInput() {
+    const input = document.getElementById('rogueBcmInput');
+    const text = input ? input.value : '';
+    const result = checkRogueBcmNumber(text);
+    let verdict = '';
+    if (result && result.verdict === 'notbcm') {
+        verdict = `<div style="padding:10px 12px;border:1px dashed var(--border);border-radius:8px;font-size:13px;color:var(--dim);">That doesn't look like a BCM number. Nissan BCM numbers start <b>284B1</b> and end in a digit and a letter, e.g. 284B1-4BA1A.</div>`;
+    } else if (result) {
+        const v = ROGUE_BCM_VERDICTS[result.verdict];
+        verdict = `
+            <div style="padding:12px 14px;background:${v.bg};border-radius:10px;color:#fff;">
+                <div style="font-size:18px;font-weight:800;">${v.label}</div>
+                <div style="font-size:15px;font-weight:700;font-family:monospace;margin-top:4px;">${escapeJobText(result.pn)}${result.part && result.part.years ? ` <span style="font-family:inherit;font-weight:600;font-size:12px;opacity:0.9;">· ${escapeJobText(result.part.years)}</span>` : ''}</div>
+                <div style="font-size:13px;margin-top:6px;line-height:1.45;">${escapeJobText(result.reason)}</div>
+                <div style="font-size:13px;font-weight:700;margin-top:6px;line-height:1.45;">${escapeJobText(v.advice)}</div>
+            </div>`;
+        if (result.verdict === 'stop' || result.verdict === 'caution') rogueBcmMessageKind = 'stop';
+        else if (result.verdict === 'ok') rogueBcmMessageKind = 'go';
+        showRogueBcmMessage(rogueBcmMessageKind);
+    }
+    const verdictEl = document.getElementById('rogueBcmVerdict');
+    if (verdictEl) verdictEl.innerHTML = verdict;
+    const listEl = document.getElementById('rogueBcmList');
+    if (listEl) listEl.innerHTML = rogueBcmListHtml(text, result);
+}
+
+// The list by verdict, narrowed to what is typed (a part of the number is
+// enough: "4BA", "5A")
+function rogueBcmListHtml(text, result) {
+    const want = rogueBcmKey(text);
+    const exact = result && result.part ? result.part.pn : null;
+    const rows = ROGUE_BCM_PARTS.filter(p => !want || rogueBcmKey(p.pn).includes(want) || p.pn === exact);
+    if (!rows.length) {
+        return `<div style="font-size:13px;color:var(--dim);">No BCM on the list matches "${escapeJobText(text)}".</div>`;
+    }
+    return ['stop', 'caution', 'ok', 'unknown'].map(verdict => {
+        const group = rows.filter(p => p.verdict === verdict);
+        if (!group.length) return '';
+        const v = ROGUE_BCM_VERDICTS[verdict];
+        return `
+            <div style="font-size:11px;font-weight:800;letter-spacing:0.5px;margin:10px 0 6px;color:${verdict === 'ok' ? '#3fbf6a' : verdict === 'unknown' ? 'var(--dim)' : verdict === 'caution' ? '#f0ad4e' : '#ff5a6e'};">${v.label} (${group.length})</div>
+            ${group.map(p => `
+                <div style="padding:8px 10px;margin-bottom:6px;background:var(--bg);border:${p.pn === exact ? '2px solid var(--accent)' : '1px solid var(--border)'};border-left:4px solid ${v.bg};border-radius:8px;">
+                    <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;">
+                        <span style="font-family:monospace;font-size:14px;font-weight:700;color:var(--text);">${escapeJobText(p.pn)}</span>
+                        ${p.years ? `<span style="font-size:11px;color:var(--dim);text-align:right;">${escapeJobText(p.years)}</span>` : ''}
+                    </div>
+                    <div style="font-size:12px;color:var(--dim);margin-top:2px;line-height:1.4;">${escapeJobText(p.note)}</div>
+                </div>`).join('')}`;
+    }).join('');
+}
+
+const ROGUE_BCM_MESSAGES = {
+    stop: 'About your Nissan Rogue: 2014–2018 Rogues with push-button start have a known problem with the body control module (BCM), the computer that stores your keys. On some of these modules, programming a key can permanently disable the module, and the car won\'t start until a Nissan dealer replaces it and sets it up. It has happened with dealer equipment too, not only locksmith tools.\n\n' +
+        'We checked the part number on your module and it is one of the affected ones, so we won\'t program a key to it. The safest route is a Nissan dealer, who can replace the module if it fails.',
+    go: 'About your Nissan Rogue: 2014–2018 Rogues with push-button start have a known problem with the body control module (BCM), the computer that stores your keys. On some of these modules, programming a key can permanently disable the module, and the car won\'t start until a Nissan dealer replaces it.\n\n' +
+        'We checked the part number on your module and it is not one of the known affected ones, so we can program your key. There is still a small risk with any key programming on these cars.\n\n' +
+        'Programming erases every key, so please have all your keys here: any key that isn\'t here will stop working.'
+};
+
+function showRogueBcmMessage(kind) {
+    rogueBcmMessageKind = kind === 'go' ? 'go' : 'stop';
+    const text = document.getElementById('rogueBcmMsgText');
+    if (text) text.value = ROGUE_BCM_MESSAGES[rogueBcmMessageKind];
+    [['rogueBcmMsgStop', 'stop', '#ff5a6e'], ['rogueBcmMsgGo', 'go', '#3fbf6a']].forEach(([id, k, color]) => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        const on = rogueBcmMessageKind === k;
+        b.style.background = on ? color : 'var(--bg)';
+        b.style.color = on ? '#000' : color;
+    });
+}
+
+function copyRogueBcmMessage() {
+    const el = document.getElementById('rogueBcmMsgText');
+    if (!el) return;
+    const done = () => toast('Customer text copied');
+    const fallback = () => { el.select(); document.execCommand('copy'); done(); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(el.value).then(done, fallback);
+    else fallback();
+}
+
+function shareRogueBcmMessage() {
+    const el = document.getElementById('rogueBcmMsgText');
+    if (!el) return;
+    if (navigator.share) navigator.share({ text: el.value }).catch(() => {});
+    else copyRogueBcmMessage();
+}
+
+// For AI agents (buildAgentSnapshot): the warnings, and the BCM list once
+function agentVehicleWarnings() {
+    return VEHICLE_WARNINGS.map(w => agentCompact({
+        id: w.id, level: w.level, title: warningPlain(w.title),
+        text: warningPlain(w.short),
+        checks: (w.lines || []).map(warningPlain),
+        link: w.link ? w.link.url : null,
+        rogueBcmCheck: w.panel === 'rogueBcm' ? true : null,
+        appliesTo: w.applies.map(a => ({ make: a.make, model: a.model, keyType: a.keyType, startYear: a.startYear, endYear: a.endYear }))
+    }));
+}
+
+function agentRogueBcmCheck() {
+    return {
+        rule: ROGUE_BCM_RULE_TEXT,
+        parts: ROGUE_BCM_PARTS.map(p => agentCompact({ pn: p.pn, verdict: p.verdict, years: p.years || null, note: p.note }))
+    };
+}
+
 // ===================== AUTEL IKEY REVIEW =====================
 // Autel's North America list against the app's keys, compared afresh each time
 // the panel opens. Review: listings that say a smart key fits years the app
@@ -29968,7 +30448,9 @@ function renderVehicleYearPage() {
     const yearLabel = year === 'all' ? 'all years' : year;
     const sectionTitle = (text, first) => `<div class="vehicle-section-title" style="margin:${first ? '0' : '16px'} 0 8px;">${text}</div>`;
 
-    let html = autelIKeyFlagHtml(make, model, keyType, year);
+    // Warnings first: a Rogue BCM that bricks matters more than any key
+    let html = vehicleYearWarningsHtml(make, model, keyType, year);
+    html += autelIKeyFlagHtml(make, model, keyType, year);
     html += renderVehicleYearSummary(runs, sorted, keyType, year);
     html += renderYearPickDirection(runs, year);
     if (!sorted.length) {
