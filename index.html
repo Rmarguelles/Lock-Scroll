@@ -4683,7 +4683,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v308</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v309</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -5440,7 +5440,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v308</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v309</p>
         </div>
 
         <div class="settings-section">
@@ -5452,7 +5452,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v308<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v309<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -5497,6 +5497,7 @@
             <button class="inv-action" onclick="openTestKeysPanel()">🗝️ Test keys</button>
             <button class="inv-action" onclick="openPurchaseHistory()">📜 Purchases</button>
         </div>
+        <div id="stockLocOrders"></div>
         <div id="stockLocChips" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
         <div id="invCountBar" style="margin-top:12px;"></div>
         <input type="text" class="settings-search" id="stockLocSearch" placeholder="Search part number, FCC ID, vehicle..." oninput="renderStockLocList()" style="width:100%;box-sizing:border-box;margin-top:12px;">
@@ -8327,6 +8328,35 @@
     </div>
 </div>
 
+<!-- Order received: one package of a purchase on order goes into stock -->
+<div class="job-form-panel" id="receiveOrderPanel" style="z-index:316;">
+    <div class="add-inv-header">
+        <button class="back-btn" onclick="closeReceiveOrder()">←</button>
+        <div class="add-inv-title">📦 Order Received</div>
+    </div>
+    <div class="jf-body">
+        <div id="receiveOrderInfo"></div>
+        <label class="jf-label">What came in this package</label>
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+            <button class="inv-action" onclick="setReceiveOrderAll(true)">All still due</button>
+            <button class="inv-action" onclick="setReceiveOrderAll(false)">None (set by hand)</button>
+        </div>
+        <div id="receiveOrderLines"></div>
+        <div class="jf-row">
+            <div id="receiveOrderLocBox">
+                <label class="jf-label">Put them in</label>
+                <select class="jf-input" id="receiveOrderLoc" onchange="renderReceiveOrder()"></select>
+            </div>
+            <div>
+                <label class="jf-label">Date received</label>
+                <input type="date" class="jf-input" id="receiveOrderDate">
+            </div>
+        </div>
+        <div id="receiveOrderNote" style="font-size:12px;color:var(--dim);margin-top:10px;"></div>
+        <button class="jf-save" id="receiveOrderSaveBtn" onclick="saveReceiveOrder()">Add to Stock</button>
+    </div>
+</div>
+
 <!-- Inventory: stock by FID -->
 <div class="panel" id="fidStockPanel" style="z-index:212;">
     <div class="panel-header">
@@ -9035,7 +9065,12 @@ function buildAgentSnapshot() {
         orders: (purchaseOrders || []).filter(o => o.status === 'on order' || o.status === 'partial' ||
             String(o.updatedAt || o.date || '') >= agentDaysAgo(AGENT_ORDERS_DAYS)).map(o => agentCompact({
             id: o.id, date: o.date, vendor: o.vendor || null, invoice: o.invoice || null, status: o.status, notes: o.notes || null,
-            lines: (o.lines || []).map(l => agentCompact({ pn: String(l.pn), qty: l.qty, priceEach: money(l.priceEach), qtyReceived: l.qtyReceived || 0 }))
+            lines: (o.lines || []).map(l => agentCompact({ pn: String(l.pn), qty: l.qty, priceEach: money(l.priceEach), qtyReceived: l.qtyReceived || 0 })),
+            // The packages received so far: a split order comes in several
+            packages: (o.receipts || []).length ? o.receipts.map(r => agentCompact({
+                date: r.date || String(r.at || '').slice(0, 10) || null, to: r.to || null,
+                lines: (r.lines || []).map(l => ({ pn: String(l.pn), qty: l.qty }))
+            })) : null
         })),
         // The agent writes this data already includes, so the bridge does not
         // count them a second time on top of it
@@ -9789,6 +9824,61 @@ function agentApplyAddPurchase(inp, ctx) {
     return null;
 }
 
+// One package of an order arrived: `got` is [[line, qty]]. Each goes into
+// stock at `opts.loc` (a location id, '' = not placed, undefined = the
+// new-stock location), gets a purchase history record, and the package is
+// kept on the order (o.receipts); whatever has not come yet stays on order.
+// Order received in the app and an agent's receive_purchase both land here,
+// so a package is recorded the same way whoever receives it. Returns the
+// stock changes, [{pn, before, after}].
+function receiveOrderPackage(o, got, opts) {
+    opts = opts || {};
+    const at = opts.at || new Date().toISOString();
+    const date = opts.date || localDateStr();
+    const changes = [];
+    got.forEach(([line, qty]) => {
+        const pn = String(line.pn);
+        const due = line.qty - (line.qtyReceived || 0);
+        if (qty > due && opts.warn) opts.warn(pn + ': ' + qty + ' received but only ' + Math.max(0, due) + ' still due (' + line.qty + ' ordered). All ' + qty + ' were added to stock.');
+        changes.push(agentAddStock(pn, qty, opts.loc));
+        line.qtyReceived = (line.qtyReceived || 0) + qty;
+        const key = findDbKey(pn);
+        const brand = keyKindLabel(key, pn);
+        const price = Number(line.priceEach) || 0;
+        purchaseHistory.unshift({
+            id: Date.now().toString() + '_' + pn + '_' + Math.random().toString(36).substr(2, 4),
+            date: date, vendor: o.vendor || 'Unknown', partNumber: pn, quantity: qty,
+            priceEach: price, total: Math.round(qty * price * 100) / 100, invoice: o.invoice || '',
+            notes: (brand ? '[' + brand + '] ' : '') + 'Received on order ' + o.id,
+            brand: brand, fccid: key ? key.fccid || '' : '', keyway: key ? key.keyway || '' : '',
+            fid: key ? getKeyPrimaryFid(key) || '' : '', orderId: o.id
+        });
+    });
+    o.status = purchaseOrderStatus(o);
+    o.updatedAt = at;
+    const pkg = { id: 'r_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: at, date: date,
+        lines: got.map(([l, q]) => ({ pn: String(l.pn), qty: q })), by: opts.by || '' };
+    if (opts.writeId) pkg.writeId = opts.writeId;
+    // Where it went, by name, while locations are set up
+    if (hasStockLocations()) pkg.to = stockLocationName(opts.loc === undefined ? stockLocations.newLoc : opts.loc);
+    (o.receipts = o.receipts || []).push(pkg);
+    // A first price on file for this vendor, as Receive Delivery does
+    let priced = false;
+    got.forEach(([line]) => {
+        const pn = String(line.pn), price = Number(line.priceEach) || 0;
+        if (!o.vendor || !(price > 0)) return;
+        if (!vendorPrices[pn]) vendorPrices[pn] = {};
+        if (!vendorPrices[pn][o.vendor]) vendorPrices[pn][o.vendor] = { priceA: '', priceB: '', emergency: '', shell: '', oem: '' };
+        const vp = vendorPrices[pn][o.vendor];
+        if (!vp.priceA && !(Array.isArray(vp.variants) && vp.variants.length)) { vp.priceA = price.toFixed(2); priced = true; }
+    });
+    saveStock();
+    savePurchaseHistory();
+    savePurchaseOrders();
+    if (priced) saveVendorPrices();
+    return changes;
+}
+
 // What arrived from an order: into stock (the new-stock location), one
 // purchase history record per part number, the rest stays on order
 function agentApplyReceive(inp, ctx) {
@@ -9804,42 +9894,8 @@ function agentApplyReceive(inp, ctx) {
         got.push([line, Math.max(1, parseInt(r.qty, 10) || 1)]);
     }
     if (!got.length) return 'Nothing to receive.';
-    const date = inp.date || localDateStr();
-    got.forEach(([line, qty]) => {
-        const pn = String(line.pn);
-        const due = line.qty - (line.qtyReceived || 0);
-        if (qty > due) ctx.warn(pn + ': ' + qty + ' received but only ' + Math.max(0, due) + ' still due (' + line.qty + ' ordered). All ' + qty + ' were added to stock.');
-        ctx.ch.stock(agentAddStock(pn, qty));
-        line.qtyReceived = (line.qtyReceived || 0) + qty;
-        const key = findDbKey(pn);
-        const brand = keyKindLabel(key, pn);
-        const price = Number(line.priceEach) || 0;
-        purchaseHistory.unshift({
-            id: Date.now().toString() + '_' + pn + '_' + Math.random().toString(36).substr(2, 4),
-            date: date, vendor: o.vendor || 'Unknown', partNumber: pn, quantity: qty,
-            priceEach: price, total: Math.round(qty * price * 100) / 100, invoice: o.invoice || '',
-            notes: (brand ? '[' + brand + '] ' : '') + 'Received on order ' + o.id,
-            brand: brand, fccid: key ? key.fccid || '' : '', keyway: key ? key.keyway || '' : '',
-            fid: key ? getKeyPrimaryFid(key) || '' : '', orderId: o.id
-        });
-    });
-    o.status = purchaseOrderStatus(o);
-    o.updatedAt = ctx.at;
-    (o.receipts = o.receipts || []).push({ at: ctx.at, date: date, lines: got.map(([l, q]) => ({ pn: String(l.pn), qty: q })), writeId: ctx.id, by: ctx.who });
-    // A first price on file for this vendor, as Receive Delivery does
-    let priced = false;
-    got.forEach(([line]) => {
-        const pn = String(line.pn), price = Number(line.priceEach) || 0;
-        if (!o.vendor || !(price > 0)) return;
-        if (!vendorPrices[pn]) vendorPrices[pn] = {};
-        if (!vendorPrices[pn][o.vendor]) vendorPrices[pn][o.vendor] = { priceA: '', priceB: '', emergency: '', shell: '', oem: '' };
-        const vp = vendorPrices[pn][o.vendor];
-        if (!vp.priceA && !(Array.isArray(vp.variants) && vp.variants.length)) { vp.priceA = price.toFixed(2); priced = true; }
-    });
-    saveStock();
-    savePurchaseHistory();
-    savePurchaseOrders();
-    if (priced) saveVendorPrices();
+    receiveOrderPackage(o, got, { at: ctx.at, date: inp.date, by: ctx.who, writeId: ctx.id, warn: ctx.warn })
+        .forEach(r => ctx.ch.stock(r));
     ctx.order = agentOrderSummary(o);
     return null;
 }
@@ -10371,12 +10427,17 @@ async function downloadFromCloud() {
             savePurchaseHistory();
         }
         if (Array.isArray(data.purchaseOrders) && data.purchaseOrders.length > 0) {
-            // By id; the copy changed last wins (a delivery or a cancel)
+            // By id; the copy changed last wins (a delivery or a cancel), and
+            // keeps any package only the other copy has
             const byId = new Map(purchaseOrders.map((o, i) => [o.id, i]));
             data.purchaseOrders.forEach(o => {
                 const i = byId.get(o.id);
                 if (i === undefined) { byId.set(o.id, purchaseOrders.length); purchaseOrders.push(o); }
-                else if (String(o.updatedAt || '') > String(purchaseOrders[i].updatedAt || '')) purchaseOrders[i] = o;
+                else {
+                    const mine = purchaseOrders[i];
+                    const newer = String(o.updatedAt || '') > String(mine.updatedAt || '');
+                    purchaseOrders[i] = mergeOrderPackages(newer ? o : mine, newer ? mine : o);
+                }
             });
             purchaseOrders.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
             savePurchaseOrders();
@@ -14342,17 +14403,40 @@ function migratePnLiveStores(oldPn, newPn) {
 }
 
 // A PN renamed or merged away: lines still on order follow it, like purchase
-// history. Returns true when a line changed; the caller saves.
+// history, and so do the packages received. Returns true when a line changed;
+// the caller saves.
 function renamePurchaseOrderPn(oldPn, newPn) {
     let changed = false;
-    purchaseOrders.forEach(o => (o.lines || []).forEach(l => {
-        if (String(l.pn) === String(oldPn)) {
+    purchaseOrders.forEach(o => {
+        const touch = l => {
+            if (String(l.pn) !== String(oldPn)) return;
             l.pn = String(newPn);
             o.updatedAt = new Date().toISOString();
             changed = true;
-        }
-    }));
+        };
+        (o.lines || []).forEach(touch);
+        (o.receipts || []).forEach(r => (r.lines || []).forEach(touch));
+    });
     return changed;
+}
+
+// Two copies of one order: `keep` (changed last) wins, but a package only
+// `other` has (received on another device before the two synced) is added to
+// it, with its keys counted on the order's lines
+function mergeOrderPackages(keep, other) {
+    const id = r => r.id || r.writeId || r.at;
+    const have = new Set((keep.receipts || []).map(id));
+    const missing = (other.receipts || []).filter(r => !have.has(id(r)));
+    if (!missing.length) return keep;
+    const out = JSON.parse(JSON.stringify(keep));
+    out.receipts = (out.receipts || []).concat(JSON.parse(JSON.stringify(missing)))
+        .sort((a, b) => String(a.at || '').localeCompare(String(b.at || '')));
+    missing.forEach(r => (r.lines || []).forEach(rl => {
+        const line = (out.lines || []).find(l => String(l.pn) === String(rl.pn));
+        if (line) line.qtyReceived = (line.qtyReceived || 0) + (rl.qty || 0);
+    }));
+    out.status = purchaseOrderStatus(out);
+    return out;
 }
 
 function saveAutelIKeyCompatibility() {
@@ -16173,6 +16257,7 @@ function openKey(idx, fromFcc = false, fromFid = false, fromFidDetail = false) {
                     <button class="stock-btn plus" onclick="adjustStock('${key.pn}', 1)">+</button>
                 </div>
             </div>`}
+            <div id="keyOnOrderBlock" data-pn="${escapeJobText(String(key.pn))}">${keyOnOrderHtml(String(key.pn))}</div>
         </div>
 
         <!-- Key Info Section (smart field hiding: only show fields with values) -->
@@ -18564,6 +18649,7 @@ function renderStockLocations() {
     if (stockLocView === null || (stockLocView && stockLocView !== '*' && !getStockLocation(stockLocView))) {
         stockLocView = stockLocations.jobLoc || (stockLocations.locations[0] || {}).id || '*';
     }
+    renderStockLocOrders();
     renderStockLocChips();
     renderInvCountBar();
     renderStockLocList();
@@ -21327,6 +21413,8 @@ function goHome() {
     document.getElementById('antiqueInventoryPanel').classList.remove('on');
     document.getElementById('autelIKeyReviewPanel').classList.remove('on');
     document.getElementById('rogueBcmPanel').classList.remove('on');
+    document.getElementById('receiveOrderPanel').classList.remove('on');
+    receiveOrder = null;
     // Close tools panels
     document.getElementById('toolsPanel').classList.remove('on');
     document.getElementById('programmersPanel').classList.remove('on');
@@ -34362,43 +34450,279 @@ function populatePurchaseHistoryFilters() {
     fill('historyBrand', 'All types', purchaseHistory.map(p => p.brand));
 }
 
-// Purchases on order (recorded by an AI agent with add_purchase): not in
-// stock yet. Only the agent's receive_purchase adds what arrives.
+// ===================== ON ORDER =====================
+// Purchases on order: an AI agent reads a sales receipt and records it with
+// add_purchase (every part number must already be a key in the app). They
+// are not in stock yet. When a package arrives, Order received counts it into
+// stock at the location picked; a supplier that splits an order into several
+// packages is received one package at a time, and whatever has not come yet
+// stays on order. An agent's receive_purchase records a package the same way.
+
+function openPurchaseOrderList() {
+    return purchaseOrders.filter(o => o.status === 'on order' || o.status === 'partial');
+}
+
+// How many of a part number are still to come: [{order, line, due}]
+function onOrderFor(pn) {
+    const out = [];
+    openPurchaseOrderList().forEach(o => (o.lines || []).forEach(l => {
+        const due = (l.qty || 0) - (l.qtyReceived || 0);
+        if (due > 0 && String(l.pn) === String(pn)) out.push({ order: o, line: l, due: due });
+    }));
+    return out;
+}
+
+function onOrderUnits() {
+    return openPurchaseOrderList().reduce((n, o) => n + (o.lines || []).reduce((m, l) => m + Math.max(0, (l.qty || 0) - (l.qtyReceived || 0)), 0), 0);
+}
+
+function shortDate(d) {
+    const t = d ? new Date(String(d).length === 10 ? d + 'T12:00:00' : d) : null;
+    return t && !isNaN(t) ? t.toLocaleDateString([], { month: 'short', day: 'numeric' }) : String(d || '');
+}
+
+// The packages that have come so far, one line each
+function orderPackagesHtml(o) {
+    const pk = o.receipts || [];
+    if (!pk.length) return '';
+    const esc = escapeJobText;
+    return '<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);">' + pk.map((r, i) =>
+        '<div style="font-size:11px;color:var(--dim);margin-top:2px;">📦 Package ' + (i + 1) + ' &middot; ' + esc(shortDate(r.date || r.at)) + ': ' +
+            esc((r.lines || []).map(l => l.qty + '× ' + l.pn).join(', ')) + (r.to ? ' &rarr; ' + esc(r.to) : '') +
+            (r.by && /\(agent\)$/.test(r.by) ? ' <span style="opacity:.8;">(' + esc(r.by.replace(/\s*\(agent\)$/, '')) + ')</span>' : '') + '</div>'
+    ).join('') + '</div>';
+}
+
+// One order on order, with what is still due and the Order received button
+function purchaseOrderCardHtml(o) {
+    const esc = escapeJobText;
+    const idArg = jsAttrArg(o.id);
+    const lines = (o.lines || []).map(l => {
+        const got = l.qtyReceived || 0, due = Math.max(0, l.qty - got);
+        const key = findDbKey(l.pn);
+        const sub = [key && key.keyType, keyKindLabel(key, l.pn)].filter(Boolean).join(' • ');
+        return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:12px;margin-top:5px;">' +
+            '<div style="min-width:0;"><strong>' + esc(l.pn) + '</strong>' + (sub ? ' <span style="color:var(--dim);">' + esc(sub) + '</span>' : '') +
+                (l.priceEach > 0 ? ' <span style="color:var(--dim);">&middot; ' + fmtMoney(l.priceEach) + ' ea</span>' : '') + '</div>' +
+            '<div style="flex-shrink:0;text-align:right;">' + (due > 0
+                ? '<span style="color:var(--accent2);font-weight:700;">' + due + ' due</span>' + (got ? ' <span style="color:var(--dim);">(' + got + ' of ' + l.qty + ' here)</span>' : ' <span style="color:var(--dim);">of ' + l.qty + '</span>')
+                : '<span style="color:var(--success);font-weight:700;">✓ all ' + l.qty + ' here</span>') + '</div>' +
+        '</div>';
+    }).join('');
+    const pk = (o.receipts || []).length;
+    const status = o.status === 'partial' ? 'Partly here (' + pk + ' package' + (pk === 1 ? '' : 's') + ')' : 'Ordered, not received';
+    return '<div class="purchase-item" style="border-color:var(--accent2);">' +
+        '<div class="purchase-item-header"><div style="min-width:0;">' +
+            '<div class="purchase-item-pn">' + esc(o.vendor || 'Unknown vendor') + (o.invoice ? ' <span style="font-size:12px;color:var(--dim);">#' + esc(o.invoice) + '</span>' : '') + '</div>' +
+            '<div style="font-size:11px;color:var(--dim);"><span style="color:var(--accent2);font-weight:700;">' + status + '</span> &middot; ' + esc(o.id) + (o.createdBy ? ' &middot; ' + esc(o.createdBy) : '') + '</div>' +
+        '</div><div class="purchase-item-date">' + esc(o.date || '') + '</div></div>' +
+        lines + orderPackagesHtml(o) +
+        (o.notes ? '<div style="font-size:11px;color:var(--dim);margin-top:4px;">Notes: ' + esc(o.notes) + '</div>' : '') +
+        '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;">' +
+            '<button onclick="openReceiveOrder(\'' + idArg + '\')" style="flex:1;padding:10px;background:var(--accent);border:none;border-radius:8px;color:var(--bg);font-size:14px;font-weight:700;cursor:pointer;">📦 Order received</button>' +
+            '<button onclick="cancelPurchaseOrder(\'' + idArg + '\')" style="padding:10px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:#ff4444;font-size:12px;cursor:pointer;">' + (o.status === 'partial' ? 'Close the rest' : 'Cancel') + '</button>' +
+        '</div>' +
+    '</div>';
+}
+
+function purchaseOrdersBlockHtml() {
+    const open = openPurchaseOrderList();
+    if (!open.length) return '';
+    const units = onOrderUnits();
+    return '<div style="font-size:13px;font-weight:700;color:var(--accent2);margin:8px 0 6px;">🚚 On order: ' + units + ' key' + (units === 1 ? '' : 's') +
+            ' on ' + open.length + ' order' + (open.length === 1 ? '' : 's') + '</div>' +
+        open.map(purchaseOrderCardHtml).join('') +
+        '<div style="font-size:11px;color:var(--dim);margin:0 0 12px;">Not in stock until you tap Order received. A split order is received one package at a time; the rest stays on order.</div>';
+}
+
+// Purchase History: the orders still on order, above what was bought
 function renderPurchaseOrders() {
     const el = document.getElementById('purchaseOrdersList');
-    if (!el) return;
-    const open = purchaseOrders.filter(o => o.status === 'on order' || o.status === 'partial');
-    if (!open.length) { el.innerHTML = ''; return; }
-    const esc = escapeJobText;
-    el.innerHTML = '<div style="font-size:12px;font-weight:700;color:var(--accent2);margin:8px 0 6px;">On order (' + open.length + ')</div>' +
-        open.map(o => {
-            const lines = (o.lines || []).map(l => {
-                const got = l.qtyReceived || 0;
-                return '<div style="font-size:12px;margin-top:3px;"><strong>' + esc(l.pn) + '</strong> &middot; ' + got + ' of ' + l.qty + ' received' +
-                    (l.priceEach > 0 ? ' <span style="color:var(--dim);">&middot; ' + fmtMoney(l.priceEach) + ' ea</span>' : '') + '</div>';
-            }).join('');
-            return '<div class="purchase-item" style="border-color:var(--accent2);">' +
-                '<div class="purchase-item-header"><div>' +
-                    '<div class="purchase-item-pn">' + esc(o.vendor || '') + (o.invoice ? ' <span style="font-size:12px;color:var(--dim);">invoice ' + esc(o.invoice) + '</span>' : '') + '</div>' +
-                    '<div style="font-size:11px;color:var(--dim);">' + esc(o.id) + ' &middot; ' + (o.status === 'partial' ? 'partly received' : 'on order') + (o.createdBy ? ' &middot; ' + esc(o.createdBy) : '') + '</div>' +
-                '</div><div class="purchase-item-date">' + esc(o.date || '') + '</div></div>' +
-                lines +
-                (o.notes ? '<div style="font-size:11px;color:var(--dim);margin-top:4px;">Notes: ' + esc(o.notes) + '</div>' : '') +
-                '<button onclick="cancelPurchaseOrder(\'' + jsAttrArg(o.id) + '\')" style="margin-top:8px;padding:5px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:#ff4444;font-size:11px;cursor:pointer;">Cancel order</button>' +
-            '</div>';
-        }).join('') +
-        '<div style="font-size:11px;color:var(--dim);margin:0 0 10px;">Not in stock yet. Your AI assistant adds what arrives (receive_purchase).</div>';
+    if (el) el.innerHTML = purchaseOrdersBlockHtml();
+}
+
+// Inventory: the same, above the counts
+function renderStockLocOrders() {
+    const el = document.getElementById('stockLocOrders');
+    if (el) el.innerHTML = purchaseOrdersBlockHtml();
+}
+
+// Key page: how many of this key are on their way
+function keyOnOrderHtml(pn) {
+    const rows = onOrderFor(pn);
+    if (!rows.length) return '';
+    const n = rows.reduce((a, r) => a + r.due, 0);
+    return '<div style="margin:0 16px 12px;padding:10px 12px;border:1px solid var(--accent2);border-radius:10px;">' +
+        '<div style="font-size:13px;font-weight:700;color:var(--accent2);">🚚 ' + n + ' on order</div>' +
+        rows.map(r => '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px;font-size:12px;">' +
+            '<div style="min-width:0;color:var(--dim);">' + r.due + ' from ' + escapeJobText(r.order.vendor || 'Unknown') +
+                (r.order.invoice ? ' #' + escapeJobText(r.order.invoice) : '') + ' &middot; ordered ' + escapeJobText(shortDate(r.order.date)) + '</div>' +
+            '<button onclick="openReceiveOrder(\'' + jsAttrArg(r.order.id) + '\')" style="flex-shrink:0;padding:5px 10px;background:var(--bg);border:1px solid var(--accent);border-radius:6px;color:var(--accent);font-size:12px;cursor:pointer;">📦 Received</button>' +
+        '</div>').join('') +
+    '</div>';
+}
+
+function refreshOrderViews() {
+    const on = id => { const el = document.getElementById(id); return !!(el && el.classList.contains('on')); };
+    if (on('purchaseHistoryPanel')) renderPurchaseHistory();
+    if (on('stockLocationsPanel')) renderStockLocations();
+    if (fidStock && on('fidStockPanel')) renderFidStock();
+    const block = document.getElementById('keyOnOrderBlock');
+    if (block) block.innerHTML = keyOnOrderHtml(block.dataset.pn);
+    const stock = document.getElementById('keyStockLocBlock');
+    if (stock) stock.innerHTML = keyStockLocationsHtml(stock.dataset.pn);
+    const qty = document.getElementById('stockQty');
+    if (qty && !stock && block) qty.textContent = stockData[block.dataset.pn] || 0;
+    renderHome();
+    applyFilters();
 }
 
 function cancelPurchaseOrder(id) {
     const o = purchaseOrders.find(x => x.id === id);
     if (!o) return;
-    if (!confirm('Cancel ' + (o.vendor || '') + ' invoice ' + (o.invoice || o.id) + '?\n\nWhat already arrived stays in stock; the rest is no longer on order.')) return;
+    const msg = o.status === 'partial'
+        ? 'Close ' + (o.vendor || '') + ' #' + (o.invoice || o.id) + '?\n\nWhat already arrived stays in stock; what has not come is no longer on order (backordered or refunded).'
+        : 'Cancel ' + (o.vendor || '') + ' #' + (o.invoice || o.id) + '?\n\nNothing from it is on order any more.';
+    if (!confirm(msg)) return;
     o.status = 'cancelled';
     o.updatedAt = new Date().toISOString();
     savePurchaseOrders();
-    renderPurchaseHistory();
-    toast('Order cancelled');
+    refreshOrderViews();
+    toast(o.receipts && o.receipts.length ? 'Order closed' : 'Order cancelled');
+}
+
+// ---- Order received: one package ----
+let receiveOrder = null;   // { id, qty: [per order line] }
+
+// prefill: {importPnKey(pn): qty} from a packing slip, otherwise everything
+// still due; opts: {date, loc, fromDelivery}
+function openReceiveOrder(id, prefill, opts) {
+    opts = opts || {};
+    const o = purchaseOrders.find(x => x.id === id);
+    if (!o) { toast('That order is no longer on file'); return; }
+    if (o.status !== 'on order' && o.status !== 'partial') {
+        toast(o.status === 'received' ? 'That order has already come in full' : 'That order was cancelled');
+        refreshOrderViews();
+        return;
+    }
+    const used = {};
+    receiveOrder = {
+        id: o.id,
+        fromDelivery: !!opts.fromDelivery,
+        qty: (o.lines || []).map(l => {
+            const due = Math.max(0, l.qty - (l.qtyReceived || 0));
+            if (!prefill) return due;
+            const k = importPnKey(l.pn);
+            const n = Math.max(0, (prefill[k] || 0) - (used[k] || 0));
+            used[k] = (used[k] || 0) + n;
+            return n;
+        })
+    };
+    const el = id => document.getElementById(id);
+    el('receiveOrderDate').value = opts.date || localDateStr();
+    if (hasStockLocations()) {
+        el('receiveOrderLoc').innerHTML = stockLocations.locations.map(l => `<option value="${escapeJobText(l.id)}">${escapeJobText(l.name)}</option>`).join('')
+            + '<option value="">Not placed (decide later)</option>';
+        el('receiveOrderLoc').value = opts.loc !== undefined && (opts.loc === '' || getStockLocation(opts.loc)) ? opts.loc : stockLocations.newLoc;
+        el('receiveOrderLocBox').style.display = '';
+    } else {
+        el('receiveOrderLoc').innerHTML = '';
+        el('receiveOrderLocBox').style.display = 'none';
+    }
+    renderReceiveOrder();
+    el('receiveOrderPanel').classList.add('on');
+    el('receiveOrderPanel').scrollTop = 0;
+}
+
+function closeReceiveOrder() {
+    document.getElementById('receiveOrderPanel').classList.remove('on');
+    receiveOrder = null;
+}
+
+function receiveOrderRecord() {
+    return receiveOrder ? purchaseOrders.find(x => x.id === receiveOrder.id) || null : null;
+}
+
+function renderReceiveOrder() {
+    const o = receiveOrderRecord();
+    if (!o) return;
+    const esc = escapeJobText;
+    const lines = o.lines || [];
+    const pk = (o.receipts || []).length;
+    document.getElementById('receiveOrderInfo').innerHTML =
+        '<div class="jf-card" style="display:block;border-color:var(--accent2);">' +
+            '<div style="font-weight:700;font-size:16px;">' + esc(o.vendor || 'Unknown vendor') + (o.invoice ? ' <span style="font-size:13px;color:var(--dim);font-weight:400;">#' + esc(o.invoice) + '</span>' : '') + '</div>' +
+            '<div style="font-size:12px;color:var(--dim);margin-top:2px;">Ordered ' + esc(o.date || '') + ' &middot; ' + esc(o.id) +
+                (pk ? ' &middot; <span style="color:var(--accent2);font-weight:700;">package ' + (pk + 1) + '</span>' : '') + '</div>' +
+            orderPackagesHtml(o) +
+        '</div>';
+    document.getElementById('receiveOrderLines').innerHTML = lines.map((l, i) => {
+        const got = l.qtyReceived || 0, due = Math.max(0, l.qty - got);
+        const q = receiveOrder.qty[i] || 0;
+        const status = due > 0
+            ? `Ordered ${l.qty}${got ? ` · ${got} came earlier` : ''} · <span style="color:var(--accent2);font-weight:700;">${due} still due</span>`
+            : `<span style="color:var(--success);">All ${l.qty} came earlier</span>`;
+        const over = q > due ? `<div style="font-size:11px;color:#e0a800;margin-top:4px;">${q - due} more than still due: all ${q} go into stock</div>` : '';
+        return `<div class="jf-card" style="display:block;${q > 0 ? 'border-color:var(--accent);' : due ? '' : 'opacity:.6;'}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div style="min-width:0;flex:1;">${keyIdentityHtml(String(l.pn))}
+                    <div style="font-size:11px;color:var(--dim);margin-top:3px;">${status} · ${stockData[l.pn] || 0} in stock now</div>
+                </div>
+                ${jobFormStepper(`adjustReceiveOrderQty(${i}, -1)`, `adjustReceiveOrderQty(${i}, 1)`, q)}
+            </div>${over}
+        </div>`;
+    }).join('');
+    const units = receiveOrder.qty.reduce((a, b) => a + (b || 0), 0);
+    const left = lines.reduce((n, l, i) => n + Math.max(0, l.qty - (l.qtyReceived || 0) - (receiveOrder.qty[i] || 0)), 0);
+    const locSel = document.getElementById('receiveOrderLoc');
+    const where = hasStockLocations() ? stockLocationName(locSel.value) : '';
+    document.getElementById('receiveOrderNote').innerHTML = !units
+        ? 'Set how many of each key are in this package.'
+        : left
+            ? `🚚 ${left} key${left === 1 ? '' : 's'} not in this package stay${left === 1 ? 's' : ''} on order for the next one.`
+            : '✓ This completes the order.';
+    document.getElementById('receiveOrderSaveBtn').textContent = units
+        ? `Add ${units} key${units === 1 ? '' : 's'} to ${where && where !== 'Not placed' ? where : 'stock'}`
+        : 'Add to Stock';
+}
+
+function adjustReceiveOrderQty(i, delta) {
+    if (!receiveOrder || receiveOrder.qty[i] === undefined) return;
+    receiveOrder.qty[i] = Math.max(0, (receiveOrder.qty[i] || 0) + delta);
+    renderReceiveOrder();
+}
+
+function setReceiveOrderAll(all) {
+    const o = receiveOrderRecord();
+    if (!o) return;
+    receiveOrder.qty = (o.lines || []).map(l => all ? Math.max(0, l.qty - (l.qtyReceived || 0)) : 0);
+    renderReceiveOrder();
+}
+
+function saveReceiveOrder() {
+    const o = receiveOrderRecord();
+    if (!o) { closeReceiveOrder(); return; }
+    if (o.status !== 'on order' && o.status !== 'partial') {
+        toast(o.status === 'received' ? 'That order has already come in full' : 'That order was cancelled');
+        closeReceiveOrder();
+        refreshOrderViews();
+        return;
+    }
+    const got = (o.lines || []).map((l, i) => [l, receiveOrder.qty[i] || 0]).filter(([, q]) => q > 0);
+    if (!got.length) { toast('Set how many of each key came in this package'); return; }
+    const extra = got.filter(([l, q]) => q > Math.max(0, l.qty - (l.qtyReceived || 0)));
+    if (extra.length && !confirm('More than still due: ' + extra.map(([l, q]) => l.pn + ' (' + q + ', ' + Math.max(0, l.qty - (l.qtyReceived || 0)) + ' due)').join(', ') + '.\n\nAdd them all to stock?')) return;
+    const date = document.getElementById('receiveOrderDate').value || localDateStr();
+    const loc = hasStockLocations() ? (document.getElementById('receiveOrderLoc').value || '') : undefined;
+    const units = got.reduce((n, [, q]) => n + q, 0);
+    const fromDelivery = receiveOrder.fromDelivery;
+    receiveOrderPackage(o, got, { date: date, loc: loc, by: currentUser?.displayName || currentUser?.email || '' });
+    closeReceiveOrder();
+    if (fromDelivery) afterDeliveryReceivedOnOrder(o);
+    const left = (o.lines || []).reduce((n, l) => n + Math.max(0, l.qty - (l.qtyReceived || 0)), 0);
+    toast(`Received ${units} key${units === 1 ? '' : 's'}${loc === undefined ? '' : ' into ' + stockLocationName(loc)}` +
+        (o.status === 'received' ? ' · order complete' : ` · ${left} still on order`));
+    refreshOrderViews();
 }
 
 function renderPurchaseHistory() {
@@ -35117,7 +35441,8 @@ function renderHome() {
     const ver = (document.querySelector('.header h1 small') || {}).textContent || '';
     set('homeSub', ver);
     set('homeTileKeys', DB.length + ' in the catalog');
-    set('homeTileInventory', units ? units + ' on hand' : 'Count and receive');
+    const coming = onOrderUnits();
+    set('homeTileInventory', (units ? units + ' on hand' : 'Count and receive') + (coming ? ' · ' + coming + ' on order' : ''));
     set('homeTileJobs', active ? active + ' in progress' : jobHistory.length ? jobHistory.length + ' logged' : 'Log a job');
 }
 
@@ -36244,10 +36569,18 @@ function saveDelivery() {
     const vendor = val('deliveryVendor');
     const date = val('deliveryDate') || localDateStr();
     const invoice = val('deliveryInvoice').trim();
-    if (invoice && purchaseHistory.some(p => importPnKey(p.invoice) === importPnKey(invoice)) &&
+    // A package of an order on file: received on the order, so it comes off
+    // what is still due instead of being counted a second time
+    const onOrder = invoice && openPurchaseOrderList().find(o => importPnKey(o.invoice) === importPnKey(invoice) &&
+        (!vendor || !o.vendor || agentSameVendor(o.vendor, vendor)));
+    if (onOrder) {
+        if (confirm(`Invoice ${invoice} is on order (${onOrder.vendor}, ${onOrder.id}).\n\nReceive this package on that order? What it has comes off what is still on order.`)) {
+            receiveDeliveryOnOrder(onOrder);
+            return;
+        }
+        if (!confirm(`Add these keys as a separate purchase instead? The order stays on order, so they would be counted again when it is received.`)) return;
+    } else if (invoice && purchaseHistory.some(p => importPnKey(p.invoice) === importPnKey(invoice)) &&
         !confirm(`Invoice ${invoice} is already in your purchase history. Add these keys anyway?`)) return;
-    const onOrder = invoice && purchaseOrders.find(o => (o.status === 'on order' || o.status === 'partial') && importPnKey(o.invoice) === importPnKey(invoice));
-    if (onOrder && !confirm(`Invoice ${invoice} is on order (${onOrder.vendor}, ${onOrder.id}), recorded by your AI assistant. Receive it through the assistant instead: adding it here too counts these keys twice when it does. Add them here anyway?`)) return;
     const dead = items.filter(it => isDiscontinued(it.pn)).map(it => it.pn);
     if (dead.length && !confirm(`Discontinued: ${dead.join(', ')}. Add to stock anyway?`)) return;
     const loc = hasStockLocations() ? (val('deliveryLoc') || '') : undefined;
@@ -36288,6 +36621,30 @@ function saveDelivery() {
     if (document.getElementById('stockLocationsPanel').classList.contains('on')) renderStockLocations();
     renderHome();
     applyFilters();
+}
+
+// The slip's keys that are on the order fill in Order received (with the
+// slip's date and location). Once that is saved they leave this delivery;
+// anything not on the order stays here to be added on its own.
+function receiveDeliveryOnOrder(o) {
+    if (!delivery) return;
+    const prefill = {};
+    delivery.items.forEach(it => { const k = importPnKey(it.pn); prefill[k] = (prefill[k] || 0) + (it.qty || 0); });
+    const val = id => document.getElementById(id).value;
+    openReceiveOrder(o.id, prefill, { date: val('deliveryDate'), loc: hasStockLocations() ? val('deliveryLoc') : undefined, fromDelivery: true });
+}
+
+function afterDeliveryReceivedOnOrder(o) {
+    if (!delivery) return;
+    const onIt = new Set((o.lines || []).map(l => importPnKey(l.pn)));
+    delivery.items = delivery.items.filter(it => !onIt.has(importPnKey(it.pn)));
+    if (!delivery.items.length) {
+        delivery = null;
+        document.getElementById('deliveryPanel').classList.remove('on');
+        return;
+    }
+    renderDelivery();
+    setDeliveryStatus(`Received on ${o.vendor || ''} #${o.invoice || o.id}. Not on that order: ${delivery.items.map(it => it.pn).join(', ')}. Add them here as their own purchase, or remove them.`, '#e0a800');
 }
 
 // ---- Quick new key ----

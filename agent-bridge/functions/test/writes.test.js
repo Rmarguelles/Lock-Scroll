@@ -286,7 +286,7 @@ test('add_purchase: on order, no stock change; the same vendor and invoice is re
   assert.match(received.error, /already in the purchase history \(received 2026-11-18\)/);
   // Another vendor may use the same number
   assert.equal((await u.call('add_purchase', { date: '2026-12-05', vendor: 'Your Car Key Guys', invoice: 'KR-901', lines: [{ pn: '5925', qty: 1 }] })).status, 'queued');
-  assert.match((await u.call('add_purchase', { date: '2026-12-05', vendor: 'X', invoice: 'Z-1', lines: [{ pn: 'NOPE', qty: 1 }] })).error, /No key with part number "NOPE"/);
+  assert.match((await u.call('add_purchase', { date: '2026-12-05', vendor: 'X', invoice: 'Z-1', lines: [{ pn: 'NOPE', qty: 1 }] })).error, /No key in the app for "NOPE"\. Every line must be a key already in Lock & Scroll/);
   assert.match((await u.call('add_purchase', { date: '12/05/2026', vendor: 'X', invoice: 'Z-1', lines: [{ pn: '8701', qty: 1 }] })).error, /date must be a date like/);
   assert.equal(u.writes().length, 2);
   await u.client.close();
@@ -318,6 +318,84 @@ test('receive_purchase: partial deliveries, then the rest, then nothing more', a
   assert.match((await u.call('receive_purchase', { invoice: 'KR-500', lines: [{ pn: '8701', qtyReceived: 1 }] })).error, /recorded as received in the app on 2026-11-18/);
   assert.match((await u.call('receive_purchase', { invoice: 'NOPE-9', lines: [{ pn: '8701', qtyReceived: 1 }] })).error, /Nothing is on order under invoice NOPE-9/);
   assert.match((await u.call('receive_purchase', { lines: [{ pn: '8701', qtyReceived: 1 }] })).error, /invoice number or its purchaseId/);
+  await u.client.close();
+});
+
+// A receipt names keys by distributor SKU, cross-reference, FCC ID...
+const RECEIPT_SNAP = {
+  ...SNAP,
+  keys: [
+    ...SNAP.keys,
+    { pn: '164-R8067', brand: 'Strattec', keyType: 'Proximity', fccIds: ['KR5V2X'], stock: 0,
+      crossRefs: [{ pn: 'PRX-NIS-4B1', brand: 'Ilco' }],
+      prices: [{ vendor: 'Keyless Ride', sku: 'KR-NIS-4B', priceA: 60 }] },
+    { pn: 'GM-OEM-5B', brand: 'OEM', keyType: 'Proximity', fccIds: ['HYQ2EB'], stock: 0 },
+    { pn: 'GM-AM-5B', brand: 'New Aftermarket', keyType: 'Proximity', fccIds: ['HYQ2EB'], stock: 0,
+      prices: [{ vendor: 'Your Car Key Guys', sku: 'YCKG-GM5', options: [
+        { label: 'OEM Board OEM Shell', sku: 'YCKG-GM5-OEM', price: 120, key: 'GM-OEM-5B' },
+        { label: 'OEM Recased (No Logo)', sku: 'YCKG-GM5-RC', price: 80 },
+        { label: 'New Aftermarket', sku: 'YCKG-GM5-AM', price: 40, key: 'GM-AM-5B' }
+      ] }] }
+  ]
+};
+
+test('add_purchase from a receipt: distributor SKUs are the keys they are filed as, with a note', async () => {
+  const u = await user({ snap: RECEIPT_SNAP });
+  const r = await u.call('add_purchase', {
+    date: '2026-12-18', vendor: 'Your Car Key Guys', invoice: 'SO-55120',
+    lines: [{ pn: 'kr-nis-4b', qty: 3, priceEach: 58 }, { pn: 'YCKG-GM5-OEM', qty: 1, priceEach: 120 }, { pn: 'old 8701', qty: 2 }]
+  });
+  assert.equal(r.status, 'queued');
+  assert.deepEqual(r.order.lines.map(l => [l.pn, l.qty]), [['164-R8067', 3], ['GM-OEM-5B', 1], ['8701', 2]]);
+  assert.ok(r.warnings.some(w => /Keyless Ride SKU KR-NIS-4B is 164-R8067 in the app/.test(w)));
+  assert.ok(r.warnings.some(w => /Your Car Key Guys SKU YCKG-GM5-OEM is GM-OEM-5B/.test(w)));
+  assert.ok(r.warnings.some(w => /OLD-8701 was renamed to 8701/.test(w)));
+  const w = u.writes()[0];
+  assert.deepEqual(w.input.order.lines.map(l => l.pn), ['164-R8067', 'GM-OEM-5B', '8701']);
+  // Two receipt lines that are one key in the app
+  const twice = await u.call('add_purchase', { date: '2026-12-18', vendor: 'Keyless Ride', invoice: 'SO-2', lines: [{ pn: '164R8067', qty: 1 }, { pn: 'KR-NIS-4B', qty: 1 }] });
+  assert.match(twice.error, /164-R8067 is listed twice \(KR-NIS-4B is 164-R8067 in the app\)/);
+  await u.client.close();
+});
+
+test('add_purchase from a receipt: every line that is not a key is named at once, with what it may be', async () => {
+  const u = await user({ snap: RECEIPT_SNAP });
+  const r = await u.call('add_purchase', {
+    date: '2026-12-18', vendor: 'Your Car Key Guys', invoice: 'SO-56000', requestId: 'po-unknown',
+    lines: [{ pn: '8701', qty: 1 }, { pn: 'PRX-NIS-4B1', qty: 2 }, { pn: 'YCKG-GM5-RC', qty: 1 }, { pn: 'HYQ2EB', qty: 1 }, { pn: 'ZZ-999', qty: 1 }]
+  });
+  assert.match(r.error, /^No key in the app for 4 lines: "PRX-NIS-4B1" \(may be 164-R8067\), "YCKG-GM5-RC" \(may be GM-AM-5B\), "HYQ2EB" \(may be GM-OEM-5B or GM-AM-5B\), "ZZ-999"\. /);
+  assert.match(r.error, /Leave out lines that are not keys .*Nothing was added\.$/);
+  assert.deepEqual(r.notFound.map(n => [n.pn, n.candidates.map(c => c.pn)]),
+    [['PRX-NIS-4B1', ['164-R8067']], ['YCKG-GM5-RC', ['GM-AM-5B']], ['HYQ2EB', ['GM-OEM-5B', 'GM-AM-5B']], ['ZZ-999', []]]);
+  assert.match(r.notFound[0].candidates[0].why, /Ilco cross-reference PRX-NIS-4B1/);
+  assert.match(r.notFound[1].candidates[0].why, /"OEM Recased \(No Logo\)".*not a key of its own/);
+  assert.equal(r.notFound[2].candidates[0].why, 'FCC ID HYQ2EB');
+  // Nothing queued; the same requestId is free for the corrected call
+  assert.equal(u.writes().length, 0);
+  const ok = await u.call('add_purchase', { date: '2026-12-18', vendor: 'Your Car Key Guys', invoice: 'SO-56000', requestId: 'po-unknown',
+    lines: [{ pn: '8701', qty: 1 }, { pn: '164-R8067', qty: 2 }] });
+  assert.equal(ok.status, 'queued');
+  await u.client.close();
+});
+
+test('receive_purchase: each package of a split order is counted, by SKU too', async () => {
+  const snap = { ...RECEIPT_SNAP, orders: [{ id: 'PO-SPLIT', date: '2026-12-10', vendor: 'Keyless Ride', invoice: 'KR-3000', status: 'partial',
+    lines: [{ pn: '164-R8067', qty: 4, qtyReceived: 1 }, { pn: '8701', qty: 2, qtyReceived: 0 }],
+    packages: [{ date: '2026-12-12', to: 'Van', lines: [{ pn: '164-R8067', qty: 1 }] }] }] };
+  const u = await user({ snap });
+  const p = await u.call('list_purchases', { invoice: 'KR-3000' });
+  assert.deepEqual(p.onOrder[0].packages, [{ date: '2026-12-12', to: 'Van', lines: [{ pn: '164-R8067', qty: 1 }] }]);
+  const two = await u.call('receive_purchase', { invoice: 'KR-3000', lines: [{ pn: 'KR-NIS-4B', qtyReceived: 2 }] });
+  assert.equal(two.order.packagesReceived, 2);
+  assert.equal(two.order.status, 'partial');
+  assert.deepEqual(two.order.stillDue, [{ pn: '164-R8067', qty: 1 }, { pn: '8701', qty: 2 }]);
+  assert.deepEqual(two.stock, [{ pn: '164-R8067', before: 0, after: 2, change: 2 }]);
+  // The next call sees the queued package
+  const three = await u.call('receive_purchase', { invoice: 'KR-3000', lines: [{ pn: '164-R8067', qtyReceived: 1 }, { pn: '8701', qtyReceived: 2 }] });
+  assert.equal(three.order.packagesReceived, 3);
+  assert.equal(three.order.status, 'received');
+  assert.deepEqual(three.order.stillDue, []);
   await u.client.close();
 });
 
