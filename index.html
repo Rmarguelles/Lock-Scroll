@@ -4683,7 +4683,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v309</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v311</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -5440,7 +5440,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v309</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v311</p>
         </div>
 
         <div class="settings-section">
@@ -5452,7 +5452,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v309<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v311<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -5493,7 +5493,7 @@
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
             <button class="inv-action primary" onclick="openDeliveryPanel()">📷 Receive delivery</button>
             <button class="inv-action primary" onclick="openFidStockPanel()">📋 Stock by FID</button>
-            <button class="inv-action" onclick="openAddInventory()">➕ Add an order</button>
+            <button class="inv-action" onclick="openAddInventory()">✍️ Add keys by hand</button>
             <button class="inv-action" onclick="openTestKeysPanel()">🗝️ Test keys</button>
             <button class="inv-action" onclick="openPurchaseHistory()">📜 Purchases</button>
         </div>
@@ -7487,7 +7487,7 @@
 <div class="add-inventory-panel" id="addInventoryPanel">
     <div class="add-inv-header">
         <button class="back-btn" onclick="closeAddInventory()">←</button>
-        <div class="add-inv-title">Add Inventory</div>
+        <div class="add-inv-title">✍️ Add Keys by Hand</div>
         <div class="add-inv-header-buttons">
             <button class="history-btn" onclick="closeAddInventory()">Inventory</button>
             <button class="history-btn" onclick="openTestKeysPanel()">Test Keys</button>
@@ -7499,7 +7499,8 @@
     <div class="add-inv-content">
         <!-- Step 1: Select Items -->
         <div class="add-inv-step" id="addInvStep1">
-            <div class="add-inv-step-title">Step 1: Select FIDs</div>
+            <div class="add-inv-step-title">Step 1: Find the keys you bought</div>
+            <div style="font-size:12px;color:var(--dim);margin:-6px 0 12px;">They go straight into stock with the count and price you enter next. Keys still on their way are on Inventory's 🚚 On order list: tap 📦 Order received there when they arrive.</div>
 
             <!-- Active search area -->
             <div id="bulkSearchArea">
@@ -7643,7 +7644,7 @@
         <div class="add-inv-section">
             <label>Initial Stock & Pricing <span style="color:var(--dim);font-weight:normal;font-size:12px;">(optional)</span></label>
             <div style="font-size:12px;color:var(--dim);margin-bottom:8px;">
-                Set the distributor and price to seed catalog pricing. Add a quantity to also record an initial purchase in inventory — saves you from running Add Inventory afterward.
+                Set the distributor and price to seed catalog pricing. Add a quantity to also record an initial purchase in inventory — saves you from running Add keys by hand afterward.
             </div>
             <select class="add-inv-select" id="customKeyDistributor" style="width:100%;">
                 <option value="">Distributor / Vendor...</option>
@@ -34343,6 +34344,20 @@ function submitBulkInventory() {
         if (!proceed) return;
     }
 
+    // Keys of an order on file come in through Order received, or they are
+    // counted twice: once here and again when the order is received
+    const onOrder = invoice && openPurchaseOrderList().find(o => importPnKey(o.invoice) === importPnKey(invoice) &&
+        (!vendor || !o.vendor || agentSameVendor(o.vendor, vendor)));
+    if (onOrder) {
+        if (confirm(`Invoice ${invoice} is on order (${onOrder.vendor}, ${onOrder.id}).\n\nReceive these keys on that order with Order received? What they are comes off what is still on order.`)) {
+            const prefill = {};
+            bulkItemDetails.forEach(d => { const k = importPnKey(d.resolvedPN); if (k) prefill[k] = (prefill[k] || 0) + (parseInt(d.qty) || 0); });
+            openReceiveOrder(onOrder.id, prefill, { date: date, loc: hasStockLocations() ? (document.getElementById('addInvLocation').value || '') : undefined, after: () => closeAddInventory() });
+            return;
+        }
+        if (!confirm(`Add these keys as a separate purchase instead? The order stays on order, so they would be counted again when it is received.`)) return;
+    }
+
     let totalItems = 0;
     let summaryLines = [];
     const addInvLoc = hasStockLocations() ? (document.getElementById('addInvLocation').value || '') : undefined;
@@ -34595,7 +34610,7 @@ function cancelPurchaseOrder(id) {
 let receiveOrder = null;   // { id, qty: [per order line] }
 
 // prefill: {importPnKey(pn): qty} from a packing slip, otherwise everything
-// still due; opts: {date, loc, fromDelivery}
+// still due; opts: {date, loc, after}. after(order) runs once it is saved.
 function openReceiveOrder(id, prefill, opts) {
     opts = opts || {};
     const o = purchaseOrders.find(x => x.id === id);
@@ -34608,7 +34623,7 @@ function openReceiveOrder(id, prefill, opts) {
     const used = {};
     receiveOrder = {
         id: o.id,
-        fromDelivery: !!opts.fromDelivery,
+        after: typeof opts.after === 'function' ? opts.after : null,
         qty: (o.lines || []).map(l => {
             const due = Math.max(0, l.qty - (l.qtyReceived || 0));
             if (!prefill) return due;
@@ -34715,10 +34730,10 @@ function saveReceiveOrder() {
     const date = document.getElementById('receiveOrderDate').value || localDateStr();
     const loc = hasStockLocations() ? (document.getElementById('receiveOrderLoc').value || '') : undefined;
     const units = got.reduce((n, [, q]) => n + q, 0);
-    const fromDelivery = receiveOrder.fromDelivery;
+    const after = receiveOrder.after;
     receiveOrderPackage(o, got, { date: date, loc: loc, by: currentUser?.displayName || currentUser?.email || '' });
     closeReceiveOrder();
-    if (fromDelivery) afterDeliveryReceivedOnOrder(o);
+    if (after) after(o);
     const left = (o.lines || []).reduce((n, l) => n + Math.max(0, l.qty - (l.qtyReceived || 0)), 0);
     toast(`Received ${units} key${units === 1 ? '' : 's'}${loc === undefined ? '' : ' into ' + stockLocationName(loc)}` +
         (o.status === 'received' ? ' · order complete' : ` · ${left} still on order`));
@@ -36631,7 +36646,7 @@ function receiveDeliveryOnOrder(o) {
     const prefill = {};
     delivery.items.forEach(it => { const k = importPnKey(it.pn); prefill[k] = (prefill[k] || 0) + (it.qty || 0); });
     const val = id => document.getElementById(id).value;
-    openReceiveOrder(o.id, prefill, { date: val('deliveryDate'), loc: hasStockLocations() ? val('deliveryLoc') : undefined, fromDelivery: true });
+    openReceiveOrder(o.id, prefill, { date: val('deliveryDate'), loc: hasStockLocations() ? val('deliveryLoc') : undefined, after: afterDeliveryReceivedOnOrder });
 }
 
 function afterDeliveryReceivedOnOrder(o) {
