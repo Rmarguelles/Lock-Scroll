@@ -61,9 +61,9 @@
   "categories": ["business", "utilities"],
   "shortcuts": [
     {
-      "name": "Add Inventory",
+      "name": "Add Keys by Hand",
       "short_name": "Add",
-      "description": "Add new keys to inventory",
+      "description": "Add keys you bought to stock by hand",
       "url": "./index.html?action=add",
       "icons": [{"src": "./icons/icon-96.png", "sizes": "96x96"}]
     },
