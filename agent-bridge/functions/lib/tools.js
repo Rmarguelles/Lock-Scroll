@@ -333,7 +333,9 @@ export function listPurchases(snap, { since, until, vendor, invoice, pn, limit =
   };
   if (orders.length) out.onOrder = orders.map(o => compact({
       purchaseId: o.id, date: o.date, vendor: o.vendor, invoice: o.invoice, status: o.status,
-      lines: (o.lines || []).map(l => compact({ pn: l.pn, qty: l.qty, priceEach: l.priceEach, received: l.qtyReceived || 0, stillDue: Math.max(0, l.qty - (l.qtyReceived || 0)) }))
+      lines: (o.lines || []).map(l => compact({ pn: l.pn, qty: l.qty, priceEach: l.priceEach, received: l.qtyReceived || 0, stillDue: Math.max(0, l.qty - (l.qtyReceived || 0)) })),
+      // A supplier may send an order in several packages: the ones here so far
+      packages: o.packages && o.packages.length ? o.packages : null
     }));
   return out;
 }

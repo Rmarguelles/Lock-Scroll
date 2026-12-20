@@ -94,7 +94,13 @@ numbers in the same commit:
   both, and keep the plan's before/after equal to what the app records.
   `agentWriteLog` (personal, like stock) is the audit trail, and its ids go
   into the snapshot as `agentApplied`. `purchaseOrders` (shared) holds
-  purchases on order. Stock comes from one only through a receive. Jobs carry
+  purchases on order. Stock comes from one only through a receive: Order
+  received in the app (`openReceiveOrder()`, `receiveOrderPanel`: one package,
+  a location picked) or an agent's `receive_purchase`. Both go through
+  `receiveOrderPackage()`, which keeps each package in `o.receipts` (a split
+  order comes in several); the cloud merge keeps packages from both copies
+  (`mergeOrderPackages()`). Orders on order show in Inventory, Purchase
+  History and on the key page (`onOrderFor()`). Jobs carry
   `jobNumber` (YYMMDD-NN, `nextJobNumber()`). The `agent` collection holds
   both the snapshot parts and the requests, so read the parts by name and
   never the whole collection.

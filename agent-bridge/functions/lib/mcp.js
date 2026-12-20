@@ -18,7 +18,7 @@ const INSTRUCTIONS = [
   'find_keys_for_vehicle may return warnings for the vehicle (e.g. a 2014-2018 Nissan Rogue BCM that key programming can permanently damage). Tell the user every warning before anything else, and never suggest programming past a stop warning.',
   'A key from a distributor listing lists its versions (e.g. OEM Board OEM Shell, OEM Recased (No Logo), New Aftermarket) under prices[].options; option.key is the part number that version is filed under. An OEM version carries the make\'s logo (logo, e.g. "GMC logo"); a recased or aftermarket (No Logo) version has none.',
   'Prices are in US dollars. Stock is units on hand. When the user has set up stock locations in the app, stockAt says where that stock is kept (e.g. {"Van": 2, "Garage": 5}; "Not placed" is stock not put in a location yet), so you can tell whether a key is in the van.',
-  'Purchases added with add_purchase stay on order (list_purchases, onOrder) until receive_purchase records what arrived.'
+  'Purchases added with add_purchase stay on order (list_purchases, onOrder) until they are received: the user taps Order received in the app when a package arrives and picks the stock location, or tells you and you call receive_purchase. A supplier may split an order into several packages; each is received on its own and the rest stays on order.'
 ].join(' ');
 
 // Added for a Read + write link
@@ -232,13 +232,15 @@ export function buildServer({ getData, access, store }) {
 
   server.registerTool('add_purchase', {
     title: 'Record a purchase on order',
-    description: 'Record keys ordered from a vendor. They stay on order, and stock does not change, until receive_purchase. Refused when the same vendor and invoice is already on file.',
+    description: 'Record keys ordered from a vendor, e.g. from a sales receipt or order confirmation the user gives you: one call per receipt, one line per key with its quantity and price each. Leave out lines that are not keys (shipping, tax, tools, batteries). ' +
+      'Every line must be a key already in the app: a part number, another SKU it answers to, or a distributor SKU on file for it. If any is not, nothing is added and notFound lists each one with the keys it may be; check them with search_keys, ask the user, and call again. ' +
+      'The keys show in the app as ordered, not received, and stock does not change until they arrive: the user taps Order received in the app for each package (a supplier may split an order) and picks where the keys go. Refused when the same vendor and invoice is already on file.',
     inputSchema: {
       date: z.string().describe('Order date, e.g. 2026-12-04.'),
       vendor: z.string().min(1),
       invoice: z.string().min(1).describe('Invoice or order number.'),
       lines: z.array(z.object({
-        pn: z.string().min(1),
+        pn: z.string().min(1).describe('The part number or the distributor\'s SKU as the receipt shows it.'),
         qty,
         priceEach: z.number().min(0).max(100000).optional()
       })).min(1).max(100),
@@ -250,7 +252,7 @@ export function buildServer({ getData, access, store }) {
 
   server.registerTool('receive_purchase', {
     title: 'Receive a purchase',
-    description: 'Record what physically arrived from a purchase on order and add it to stock. The only tool that raises stock from a purchase. Partial deliveries are fine; the rest stays on order. Only for what the user confirms arrived: a shipping or delivery email is not a receipt.',
+    description: 'Record what physically arrived from a purchase on order and add it to stock (in the app\'s new-stock location). The only tool that raises stock from a purchase. One call per package: a supplier may split an order, and whatever has not come stays on order. Only for what the user confirms arrived: a shipping or delivery email is not a receipt. The user can also receive a package in the app (Order received), which asks where the keys go.',
     inputSchema: {
       invoice: z.string().optional().describe('The invoice or order number it was added under.'),
       purchaseId: z.string().optional().describe('Or the purchaseId add_purchase gave (PO-...).'),

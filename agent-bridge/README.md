@@ -171,8 +171,8 @@ and which do I have in stock?"*
 | `use_key` | Takes `qty` of a key off stock and, unless `testKey: false`, one test key for its keyway (test keys are counted apart from regular stock). A key that is itself its keyway's test key (a plain blank such as TR47) is taken once, not twice. `jobNumber` only notes the job. |
 | `add_job` | Logs a job (`jobNumber` YYMMDD-NN, date, vehicle, job type, keys, test keys, equipment, charge, notes). Its keys and test keys come off stock with it, all or nothing. A job number already on file is refused unless `update: true`. |
 | `update_job` | Changes fields of a job found by its number. A new keys or test keys list replaces the old one, and stock follows the difference. |
-| `add_purchase` | Records keys on order from a vendor. Stock does not change. Refused if the vendor and invoice are already on file. |
-| `receive_purchase` | Records what physically arrived from an order (by invoice or `purchaseId`). Stock goes up and a purchase history record is written. Partial deliveries are fine. It is the only tool that raises stock from a purchase. |
+| `add_purchase` | Records keys on order from a vendor, typically read off a sales receipt. Stock does not change: the app shows them as ordered, not received, until the user taps **Order received** (or an agent calls `receive_purchase`). Every line must be a key already in the app, by part number, another SKU it answers to, or a distributor SKU on file for it; otherwise nothing is added and `notFound` lists every unknown line with the keys it may be (cross-reference, FCC ID, a distributor version not filed as its own key). Refused if the vendor and invoice are already on file. |
+| `receive_purchase` | Records one package that physically arrived from an order (by invoice or `purchaseId`). Stock goes up (into the new-stock location) and a purchase history record is written. A split order is received package by package; the rest stays on order. It is the only tool that raises stock from a purchase. |
 
 Every write takes:
 

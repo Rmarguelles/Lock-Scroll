@@ -103,6 +103,7 @@ function applyPending(state, w) {
         const l = o.lines.find(x => pnKey(x.pn) === pnKey(r.pn));
         if (l) l.qtyReceived = (l.qtyReceived || 0) + r.qty;
       }
+      o.packages = (o.packages || []).concat([{ date: input.date, lines: input.lines || [] }]);
       o.status = orderStatus(o);
     }
   }
@@ -461,10 +462,69 @@ function planUpdateJob(state, a) {
 const sameVendor = (a, b) => norm(a) === norm(b);
 const sameInvoice = (a, b) => !!pnKey(a) && pnKey(a) === pnKey(b);
 
+// The key a sales receipt line names: its part number (findKey), or a
+// distributor's own SKU for it. A listing with versions (options) is matched
+// only by a version's SKU, and only when that version is filed as a key of
+// its own (option.key): the listing's SKU, or a version not filed, may be
+// another version than the key it is listed under. { key, via } or null.
+export function findOrderKey(snap, pn) {
+  const hit = findKey(snap, pn);
+  if (hit) return hit;
+  const want = pnKey(pn);
+  if (!want) return null;
+  for (const k of snap.keys || []) {
+    for (const p of k.prices || []) {
+      if (p.sku && !(p.options || []).length && pnKey(p.sku) === want) return { key: k, via: p.vendor + ' SKU ' + p.sku };
+      const opt = (p.options || []).find(o => o.sku && o.key && pnKey(o.sku) === want);
+      if (opt) {
+        const filed = findKey(snap, opt.key);
+        if (filed) return { key: filed.key, via: p.vendor + ' SKU ' + opt.sku };
+      }
+    }
+  }
+  return null;
+}
+
+// Keys a receipt line that is not a key in the app may mean, for the agent
+// to check with the user: the line's code as a cross-reference, OEM or Ilco
+// number, an FCC ID, a distributor version not filed as its own key, or a
+// part number that contains it
+function orderKeyCandidates(snap, pn) {
+  const want = pnKey(pn);
+  const out = [];
+  const add = (k, why) => {
+    if (out.length < 5 && !out.some(c => c.pn === String(k.pn))) {
+      out.push(clean({ pn: String(k.pn), brand: k.brand || undefined, keyType: k.keyType || undefined, fccIds: k.fccIds || undefined, why }));
+    }
+  };
+  if (!want) return out;
+  for (const k of snap.keys || []) {
+    const ref = (k.crossRefs || []).find(r => pnKey(r.pn) === want);
+    if (ref) add(k, (ref.brand ? ref.brand + ' ' : '') + 'cross-reference ' + ref.pn);
+    else if (k.ilco && pnKey(k.ilco) === want) add(k, 'Ilco number ' + k.ilco);
+    else if ((k.oem || []).some(o => pnKey(o) === want)) add(k, 'OEM number');
+  }
+  for (const k of snap.keys || []) {
+    for (const p of k.prices || []) {
+      const opt = (p.options || []).find(o => o.sku && !o.key && pnKey(o.sku) === want);
+      if (opt) add(k, p.vendor + ' lists ' + opt.sku + (opt.label ? ' ("' + opt.label + '")' : '') + ' as a version of this key that is not a key of its own in the app');
+    }
+  }
+  for (const k of snap.keys || []) if ((k.fccIds || []).some(f => pnKey(f) === want)) add(k, 'FCC ID ' + pn);
+  if (want.length >= 5) {
+    for (const k of snap.keys || []) {
+      const kp = pnKey(k.pn);
+      if (kp.length >= 5 && kp !== want && (kp.includes(want) || want.includes(kp))) add(k, 'similar part number');
+    }
+  }
+  return out;
+}
+
 function orderView(o) {
   return clean({
     purchaseId: o.id, date: o.date, vendor: o.vendor, invoice: o.invoice, status: o.status,
     lines: o.lines.map(l => ({ pn: l.pn, qty: l.qty, priceEach: l.priceEach == null ? undefined : l.priceEach, received: l.qtyReceived || 0 })),
+    packagesReceived: o.packages && o.packages.length ? o.packages.length : undefined,
     total: Math.round(o.lines.reduce((n, l) => n + (l.priceEach || 0) * l.qty, 0) * 100) / 100
   });
 }
@@ -481,20 +541,37 @@ function planAddPurchase(state, a, ctx) {
   if (order) return fail(vendor + ' invoice ' + invoice + ' is already on file as purchase ' + order.id + ' (' + order.status + '). Nothing was added.');
   const bought = (state.snap.purchases || []).find(p => sameVendor(p.vendor, vendor) && sameInvoice(p.invoice, invoice));
   if (bought) return fail(vendor + ' invoice ' + invoice + ' is already in the purchase history (received ' + bought.date + '). Nothing was added.');
+  // Every line must be a key already in the app. All the ones that are not
+  // are named at once, with the keys they may be, so the agent can sort them
+  // out with the user in one go.
   const lines = [];
+  const notFound = [];
+  const warnings = [];
   for (const l of a.lines || []) {
-    const hit = findKey(state.snap, l.pn);
-    if (!hit) return fail('No key with part number "' + l.pn + '". Add the key in the app first, or check it with search_keys; nothing was added.');
+    const hit = findOrderKey(state.snap, l.pn);
+    if (!hit) { notFound.push({ pn: String(l.pn), candidates: orderKeyCandidates(state.snap, l.pn) }); continue; }
     const pn = String(hit.key.pn);
-    if (lines.some(x => x.pn === pn)) return fail(pn + ' is listed twice; put it on one line. Nothing was added.');
+    if (lines.some(x => x.pn === pn)) return fail(pn + ' is listed twice' + (hit.via || hit.renamedFrom ? ' (' + l.pn + ' is ' + pn + ' in the app)' : '') + '; put it on one line. Nothing was added.');
+    if (hit.via) warnings.push(hit.via + ' is ' + pn + ' in the app; it was ordered as ' + pn + '.');
+    else if (hit.renamedFrom) warnings.push(hit.renamedFrom + ' was renamed to ' + pn + '; it was ordered as ' + pn + '.');
     lines.push(clean({ pn, qty: l.qty, priceEach: l.priceEach == null ? undefined : Math.round(l.priceEach * 100) / 100, qtyReceived: 0 }));
+  }
+  if (notFound.length) {
+    const named = notFound.map(n => '"' + n.pn + '"' + (n.candidates.length ? ' (may be ' + n.candidates.map(c => c.pn).join(' or ') + ')' : '')).join(', ');
+    return {
+      error: (notFound.length === 1 ? 'No key in the app for ' : 'No key in the app for ' + notFound.length + ' lines: ') + named +
+        '. Every line must be a key already in Lock & Scroll. Check each with search_keys or get_key, ask the user which key it is ' +
+        '(they can add a missing key in the app: Inventory, Receive delivery, New key), then call again with the app\'s part numbers. ' +
+        'Leave out lines that are not keys (shipping, tax, tools, batteries). Nothing was added.',
+      notFound
+    };
   }
   if (!lines.length) return fail('A purchase needs at least one line.');
   const o = clean({
     id: 'PO-' + ctx.id.slice(2, 12).toUpperCase(), date: d.value, vendor, invoice, lines,
     notes: a.notes ? String(a.notes).trim() : undefined, status: 'on order'
   });
-  return { input: { order: o }, effects: { stock: [], testKeys: [] }, warnings: [], order: orderView(o) };
+  return { input: { order: o }, effects: { stock: [], testKeys: [] }, warnings, order: orderView(o) };
 }
 
 function planReceivePurchase(state, a) {
@@ -522,7 +599,7 @@ function planReceivePurchase(state, a) {
   const warnings = [];
   const got = new Map();
   for (const r of a.lines || []) {
-    const hit = findKey(state.snap, r.pn);
+    const hit = findOrderKey(state.snap, r.pn);
     const line = o.lines.find(l => pnKey(l.pn) === pnKey(r.pn) || (hit && pnKey(l.pn) === pnKey(hit.key.pn)));
     if (!line) {
       return fail(r.pn + ' is not on ' + o.vendor + ' ' + o.id + ' (it has ' + o.lines.map(l => l.pn).join(', ') + '). Nothing was received.');
@@ -542,6 +619,7 @@ function planReceivePurchase(state, a) {
   after.status = orderStatus(after);
   const view = orderView(after);
   view.receivedNow = [...got].map(([pn, qty]) => ({ pn, qty }));
+  view.packagesReceived = (o.packages || []).length + 1;   // this one included
   view.stillDue = after.lines.filter(l => l.qty > (l.qtyReceived || 0)).map(l => ({ pn: l.pn, qty: l.qty - (l.qtyReceived || 0) }));
   return {
     input: clean({ orderId: o.id, invoice: o.invoice, vendor: o.vendor, date: date || undefined, lines: [...got].map(([pn, qty]) => ({ pn, qty })) }),
@@ -623,7 +701,7 @@ export async function runWrite({ tool, args, snap, meta, access, store, now = ne
   const base = { tool, requestId: requestId || undefined, dataAsOf: meta.builtAt };
   if (plan.error) {
     console.log('Agent write refused:', JSON.stringify({ tool, agent: access.name, error: plan.error }));
-    return { ...base, error: plan.error };
+    return clean({ ...base, error: plan.error, notFound: plan.notFound });
   }
   const answer = { ...base, ...answerFor(plan) };
   if (dryRun) return { status: 'dry run: nothing was changed or queued', ...answer };
