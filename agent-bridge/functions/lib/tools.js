@@ -168,6 +168,19 @@ export function searchKeys(snap, { query, limit = 20 }) {
   return out;
 }
 
+// ---- shells ---------------------------------------------------------------
+// A shell key (snapshot `shell: { inside, replaces }`) stands in for the keys
+// it lists once the right chip or board is in it. The shells that can stand in
+// for key k, in stock first, with what each still needs.
+function shellsFor(snap, k) {
+  return snap.keys.filter(s => s.shell && (s.shell.replaces || []).includes(k.pn))
+    .sort((a, b) => (b.stock || 0) - (a.stock || 0))
+    .map(s => compact({
+      pn: s.pn, stock: s.stock || 0, stockAt: s.stockAt,
+      needs: s.shell.inside + (s.shell.inside === 'Transponder chip' && k.chip ? ': ' + k.chip : '')
+    }));
+}
+
 // ---- get_key --------------------------------------------------------------
 export function getKey(snap, { pn }) {
   const hit = findKey(snap, pn);
@@ -187,7 +200,8 @@ export function getKey(snap, { pn }) {
     ...k,
     prices,
     vehicles: (k.vehicles || []).map(vehicleLine),
-    testKeys
+    testKeys,
+    shells: shellsFor(snap, k)
   });
 }
 
@@ -233,6 +247,7 @@ export function findKeysForVehicle(snap, { make, model, year }) {
       emergencyPN: k.emergencyPN,
       lishi: (k.lishi || []).map(t => t.tool + (t.direction ? ' ' + t.direction : '')),
       testKeys: k.keyway ? (snap.testKeys || []).filter(t => norm(t.keyway) === norm(k.keyway)).map(t => t.keyway + ': ' + t.qty) : null,
+      shells: shellsFor(snap, k),
       fits: (k.vehicles || []).filter(v => fits(v, loose)).map(vehicleLine)
     }))
   });
