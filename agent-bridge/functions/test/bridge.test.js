@@ -142,6 +142,19 @@ test('get_key: by second SKU, versions carry their stock, test keys for the keyw
   await c.close();
 });
 
+test('shells: a key and its vehicle list the shells that can stand in for it', async () => {
+  const snap = { ...SNAP, keys: [...SNAP.keys.map(k => k.pn === 'H128' ? { ...k, chip: 'HITAG Pro' } : k),
+    { pn: 'HU101 Shell', keyType: 'Shell Key', keyway: 'HU101', stock: 4, stockAt: { Van: 4 }, vehicles: [],
+      shell: { inside: 'Transponder chip', replaces: ['H128'] }, source: 'custom' }] };
+  const T = await import('../lib/tools.js');
+  const want = [{ pn: 'HU101 Shell', stock: 4, stockAt: { Van: 4 }, needs: 'Transponder chip: HITAG Pro' }];
+  assert.deepEqual(T.getKey(snap, { pn: 'H128' }).shells, want);
+  assert.equal(T.getKey(snap, { pn: '8701' }).shells, undefined);
+  assert.deepEqual(T.getKey(snap, { pn: 'HU101 Shell' }).shell.replaces, ['H128']);
+  const v = T.findKeysForVehicle(snap, { make: 'Ford', model: 'F150', year: 2019 });
+  assert.deepEqual(v.keys.find(k => k.pn === 'H128').shells, want);
+});
+
 test('find_keys_for_vehicle: in-stock first, aliases and loose model names', async () => {
   const c = await connect(base + '/mcp/' + TOKEN);
   const r = await call(c, 'find_keys_for_vehicle', { make: 'ford', model: 'f150', year: 2019 });

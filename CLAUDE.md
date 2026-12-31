@@ -40,6 +40,16 @@ numbers in the same commit:
   The 2014-2018 Nissan Rogue one links to the BCM check (`rogueBcmPanel`,
   `ROGUE_BCM_PARTS`, `checkRogueBcmNumber()`); it is reference data in code,
   not a store.
+- Shell keys (keyType `Shell Key`, FID band 7xx; SHELL KEYS in index.html) are
+  an empty head and blade that stand in for other keys. `shellTargets(shell)`
+  works out which: every chip key on the shell's keyway, less `shellSkip`, plus
+  `shellAdd`; `shellInside` says what goes in it (`chip`, `board` or free text;
+  only `chip` matches by keyway). The fields live on the key record, not in a
+  store, and a shell's vehicles are never copied onto it. `shellsForKeys(keys)`
+  is the reverse, used by the key page, the vehicle pages and both job flows,
+  where a used shell keeps `shellFor` / `shellNeeds` in `keysUsed`. Chips are
+  not stocked yet, so always say what the shell still needs. `setUpShellKeys()`
+  converts shells filed as Non-Chip and runs at startup and after each merge.
 - Jobs: both the vehicle-page flow (`saveJobComplete()`) and the Jobs page
   form (`saveJobForm()`, records carry `year`) write `jobHistory`. Money is
   `charge`, `partsCost`, `otherCost`, `net`; read them through

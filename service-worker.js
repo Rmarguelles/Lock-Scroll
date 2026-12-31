@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lockscroll-v238';
+const CACHE_NAME = 'lockscroll-v239';
 const urlsToCache = [
   './',
   './index.html',

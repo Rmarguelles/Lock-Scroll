@@ -4683,7 +4683,7 @@
 
 <!-- Main Header -->
 <div class="header">
-    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v311</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
+    <h1>🔐 Lock & Scroll <small style="font-size:12px;color:var(--dim)">v312</small> <button id="activeJobsBadge" onclick="openActiveJobsPopup()" style="display:none;margin-left:8px;padding:3px 10px;background:rgba(0,212,255,0.15);border:1px solid var(--accent);border-radius:12px;color:var(--accent);font-size:12px;font-weight:700;cursor:pointer;vertical-align:middle;">⏱ 0</button></h1>
     <div class="search-row">
         <div class="sel">
             <label>Year</label>
@@ -5440,7 +5440,7 @@
             <h3>App Updates</h3>
             <p style="font-size:12px;color:var(--dim);margin-bottom:12px;">Force refresh to get the latest version.</p>
             <button class="settings-btn" onclick="forceUpdateApp()" style="width:100%;">🔄 Update App</button>
-            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v311</p>
+            <p id="currentVersionDisplay" style="font-size:11px;color:var(--dim);margin-top:8px;text-align:center;">Current: v312</p>
         </div>
 
         <div class="settings-section">
@@ -5452,7 +5452,7 @@
         </div>
 
         <div class="settings-section" style="text-align:center;">
-            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v311<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
+            <p style="color:var(--dim);font-size:11px;margin:0;">Lock & Scroll v312<br>Keys: <span id="aboutTotal">0</span> • Keyways: <span id="aboutKeyways">0</span> • Vendors: <span id="aboutVendors">0</span><br>Lishi: <span id="aboutLishi">0</span> • Tools: <span id="aboutTools">0</span> • Platforms: <span id="aboutPlatforms">0</span></p>
         </div>
     </div>
 </div>
@@ -8986,6 +8986,8 @@ function buildAgentSnapshot() {
             fids: getKeyFids(k),
             keyType: k.keyType || null,
             chip: k.chip || null,
+            // A shell stands in for these keys once what it needs is inside
+            shell: isShellKey(k) ? { inside: SHELL_INSIDE[shellInside(k)] || shellInside(k), replaces: shellTargets(k).map(t => String(t.pn)) } : null,
             keyway: k.keyway || null,
             buttons: k.buttons || null,
             frequency: k.frequency || null,
@@ -9051,7 +9053,7 @@ function buildAgentSnapshot() {
             customer: j.customer || null, location: j.location || null, customerKeys: j.customerKeys || null,
             partsCost: jobPartsCost(j) || null, otherCost: j.otherCost || null, net: j.charge > 0 ? jobNet(j) : null,
             testKeys: Array.isArray(j.testKeys) && j.testKeys.length ? j.testKeys : null,
-            keysUsed: (j.keysUsed || []).map(u => agentCompact({ pn: String(u.pn), qty: u.qty, kind: u.kind || null })),
+            keysUsed: (j.keysUsed || []).map(u => agentCompact({ pn: String(u.pn), qty: u.qty, kind: u.kind || null, shellFor: u.shellFor || null })),
             testKeysUsed: j.testKeysUsed || null, testKeyway: j.testKeyway || null, testKeyPn: j.testKeyPn || null,
             stockFrom: j.stockFrom || null,
             equipment: j.cables || null, charge: j.charge || null, durationMin: j.durationMin || null,
@@ -10566,6 +10568,7 @@ async function downloadFromCloud() {
         applyKeyMerges();
         pruneSupersededCustomKeys();
         alignFidAssignmentSpellings();
+        setUpShellKeys();
         // A stale copy from an older device may still carry impossible years
         // or model names that have since been consolidated
         fixVehicleYears();
@@ -13754,6 +13757,7 @@ async function init() {
     alignFidAssignmentSpellings();
     // Move test key entries stranded under old keyway labels by past renames
     healTestKeyKeywayRenames();
+    setUpShellKeys();
     await initializeVendorPricesFromDB();
     await runVendorPriceDollarStripMigration();
     clearImportDerivedPriceAB();
@@ -14367,6 +14371,7 @@ function migratePnLiveStores(oldPn, newPn) {
         saveStock();
     }
     moveStockLocationsPn(oldPn, newPn);
+    renameShellPn(oldPn, newPn);
     if (vendorPrices[oldPn] !== undefined) {
         vendorPrices[newPn] = vendorPrices[oldPn];
         delete vendorPrices[oldPn];
@@ -14717,7 +14722,7 @@ function getEditKeyInfoKeyType() {
 function toggleEditKeyInfoMechanical() {
     const keyType = getEditKeyInfoKeyType();
     const mechanical = isMechanicalKeyType(keyType);
-    const nonChip = isNonChipKeyType(keyType);
+    const nonChip = isNonChipKeyType(keyType) || isShellKey({ keyType });
 
     document.getElementById('editKeyInfoChipGroup').style.display = nonChip ? 'none' : '';
     ['editKeyInfoFrequencyGroup', 'editKeyInfoButtonsGroup', 'editKeyInfoBatteryGroup', 'editKeyInfoEmergencyGroup'].forEach(id => {
@@ -14863,7 +14868,7 @@ function saveEditKeyInfoInner() {
     // fields are only hidden (not cleared) when the key type switches, e.g.
     // VATS -> Non-Chip Key, so drop their stale values instead of saving
     // them back onto the key.
-    if (isNonChipKeyType(newKeyType)) {
+    if (isNonChipKeyType(newKeyType) || isShellKey({ keyType: newKeyType })) {
         newChip = null;
         newIsVATS = false;
         newSecondaryPN = null;
@@ -16057,6 +16062,9 @@ function renderKeys() {
             `${v.make} ${v.model} (${formatYearRange(v)})`
         ).join(', ');
 
+        const shellPns = !vehicles && isShellKey(key) ? shellTargets(key).map(k => k.pn) : [];
+        const shellReplaces = shellPns.length ? '🐚 Replaces ' + escapeJobText(shellPns.join(', ')) : '';
+
         // Autel iKeys are proximity-only — only badge proximity keys
         const iKeyTagged = normalizeKeyType(key.keyType) === 'Proximity' && (autelIKeyCompatibility[key.pn] || []).length > 0;
         const iKeyBadge = iKeyTagged
@@ -16081,7 +16089,7 @@ function renderKeys() {
                     <span class="stock-badge ${stockClass}">Stock: ${stock}</span>
                 </div>
                 ${stockWhereHtml(String(key.pn))}
-                <div class="key-vehicles">${vehicles || 'No vehicle info'}</div>
+                <div class="key-vehicles">${vehicles || shellReplaces || 'No vehicle info'}</div>
             </div>
         `;
     }).join('');
@@ -16260,6 +16268,8 @@ function openKey(idx, fromFcc = false, fromFid = false, fromFidDetail = false) {
             </div>`}
             <div id="keyOnOrderBlock" data-pn="${escapeJobText(String(key.pn))}">${keyOnOrderHtml(String(key.pn))}</div>
         </div>
+
+        ${isShellKey(key) ? shellSectionHtml(key, idx) : keyShellOptionsHtml(key)}
 
         <!-- Key Info Section (smart field hiding: only show fields with values) -->
         <div class="detail-section">
@@ -29817,6 +29827,318 @@ function autelIKeyFlagHtml(make, model, keyType, year) {
         </div>`;
 }
 
+// ===================== SHELL KEYS =====================
+// A shell is a cut blade and an empty head: with the right transponder chip
+// (or a remote board) in it, it stands in for several keys. It is a key of its
+// own (keyType 'Shell Key', FID band 7xx) with its own part number and stock.
+// What it can replace is worked out, never typed in: every chip key on the
+// shell's keyway, less those marked as not fitting (key.shellSkip), plus any
+// added by hand (key.shellAdd). Its vehicles are those keys' vehicles, so they
+// are not copied onto the shell. key.shellInside is what goes in it: 'chip',
+// 'board', or words of the user's own. A 'chip' shell matches by keyway; the
+// others only replace keys added by hand. The three fields live on the key
+// record, so they sync and export with it.
+const SHELL_INSIDE = { chip: 'Transponder chip', board: 'Remote board' };
+
+function isShellKey(key) {
+    return !!key && getFidTypeDigit(key.keyType) === 7;
+}
+
+function shellInside(key) {
+    if (key.shellInside) return String(key.shellInside);
+    // Not set yet: a flip or remote head shell takes the old key's board
+    return /flip|flp|remote/i.test([key.pn, key.fccid, key.keyType].join(' ')) ? 'board' : 'chip';
+}
+
+const shellPnKey = pn => String(pn == null ? '' : pn).trim().toLowerCase();
+
+function shellKeyways(key) {
+    return String((key && key.keyway) || '').split(',').map(s => s.trim().toLowerCase()).filter(s => s && s !== 'n/a');
+}
+
+function isTransponderKey(key) {
+    const kt = String((key && key.keyType) || '').toLowerCase();
+    return (kt.includes('chip') || kt.includes('transponder')) && getFidTypeDigit(kt) === 1;
+}
+
+// A part number kept on a shell, followed through renames and merges
+function shellFindKey(pn) {
+    let want = shellPnKey(pn);
+    for (let i = 0; i < 5; i++) {
+        const hit = DB.find(k => shellPnKey(k.pn) === want);
+        if (hit) return hit;
+        const old = Object.keys(pnSupersessions).find(o => shellPnKey(o) === want);
+        if (!old) return null;
+        want = shellPnKey(pnSupersessions[old]);
+    }
+    return null;
+}
+
+const shellPnSet = list => new Set((list || []).map(pn => shellPnKey((shellFindKey(pn) || { pn }).pn)));
+
+// The keys a shell can replace
+function shellTargets(shell) {
+    const add = shellPnSet(shell.shellAdd), skip = shellPnSet(shell.shellSkip);
+    const kws = shellInside(shell) === 'chip' ? shellKeyways(shell) : [];
+    return DB.filter(k => {
+        const pn = shellPnKey(k.pn);
+        if (isShellKey(k)) return false;
+        if (add.has(pn)) return true;
+        return !skip.has(pn) && kws.length > 0 && isTransponderKey(k) && shellKeyways(k).some(w => kws.includes(w));
+    }).sort((a, b) => ((b.vehicles || []).length > 0) - ((a.vehicles || []).length > 0) || naturalSortCompare(String(a.pn), String(b.pn)));
+}
+
+// The shells that can stand in for any of these keys: [{ shell, makes: [key] }],
+// in stock first. A shell already among the keys (it lists the vehicle itself)
+// is left out.
+function shellsForKeys(keys) {
+    const pns = new Set((keys || []).map(k => shellPnKey(k.pn)));
+    return DB.filter(k => isShellKey(k) && !pns.has(shellPnKey(k.pn)))
+        .map(shell => ({ shell, makes: shellTargets(shell).filter(k => pns.has(shellPnKey(k.pn))) }))
+        .filter(r => r.makes.length)
+        .sort((a, b) => (stockData[b.shell.pn] || 0) - (stockData[a.shell.pn] || 0));
+}
+
+// What it takes to turn the shell into these keys, e.g. "PH 46 chip"
+function shellNeeds(shell, makes) {
+    const inside = shellInside(shell);
+    if (inside === 'board') return 'the old key\'s board';
+    if (inside !== 'chip') return inside;
+    const chips = [...new Set(makes.map(k => String(k.chip || '').trim()).filter(c => c && !/^(none|n\/a)$/i.test(c)))];
+    return chips.length ? chips.join(' or ') + ' chip' : 'a transponder chip';
+}
+
+// "In place of B119 · needs PH 46 chip"
+function shellUseLine(shell, makes) {
+    return `In place of ${makes.map(k => k.pn).join(' / ')} · needs ${shellNeeds(shell, makes)}`;
+}
+
+// Cards for the shells that can stand in for a vehicle's keys
+function shellVehicleSectionHtml(keys, fromYearPage) {
+    const rows = shellsForKeys(keys);
+    if (!rows.length) return '';
+    return `<div class="vehicle-section-title" style="margin:16px 0 8px;">🐚 Shells</div>` + rows.map(({ shell, makes }) => {
+        const pn = String(shell.pn), stock = stockData[pn] || 0;
+        return `
+        <div class="vehicle-key-card ${stock > 0 ? 'in-stock' : ''}" onclick="openKeyFromVehicle(${DB.indexOf(shell)}, '${jsAttrArg(pn)}'${fromYearPage ? ', true' : ''})" style="cursor:pointer;">
+            <div class="vehicle-key-info">
+                <h4>${escapeJobText(pn)}</h4>
+                <p>${escapeJobText(shellUseLine(shell, makes))}</p>
+                ${stockWhereHtml(pn)}
+            </div>
+            <div class="vehicle-key-stock">
+                <div class="count" style="color:${stock > 0 ? 'var(--success)' : 'var(--dim)'}">${stock}</div>
+                <div class="label">shells</div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+// Key page of an ordinary key: the shells it can be made from
+function keyShellOptionsHtml(key) {
+    const rows = shellsForKeys([key]);
+    if (!rows.length) return '';
+    const out = !((stockData[key.pn] || 0) > 0);
+    return `
+        <div class="detail-section"${out && rows.some(r => stockData[r.shell.pn] > 0) ? ' style="border:1px solid var(--accent2);"' : ''}>
+            <h3>🐚 ${out ? 'Out of stock: make it from a shell' : 'Can be made from a shell'}</h3>
+            ${rows.map(({ shell, makes }) => {
+                const pn = String(shell.pn), stock = stockData[pn] || 0;
+                return `<div class="detail-row" onclick="openKey(${DB.indexOf(shell)})" style="cursor:pointer;">
+                    <div style="min-width:0;">
+                        <div style="font-weight:700;color:var(--accent);">${escapeJobText(pn)} →</div>
+                        <div style="font-size:12px;color:var(--dim);">Needs ${escapeJobText(shellNeeds(shell, makes))}</div>
+                        ${stockWhereHtml(pn)}
+                    </div>
+                    <span style="font-weight:700;white-space:nowrap;color:${stock > 0 ? 'var(--success)' : 'var(--dim)'};">${stock} in stock</span>
+                </div>`;
+            }).join('')}
+        </div>`;
+}
+
+// Key page of a shell: what goes inside, the keys it can replace, and the
+// vehicles that covers
+function shellSectionHtml(key, idx) {
+    const inside = shellInside(key), targets = shellTargets(key);
+    const added = shellPnSet(key.shellAdd);
+    const skipped = (key.shellSkip || []).map(shellFindKey).filter(Boolean);
+    const own = !SHELL_INSIDE[inside];
+    const byVehicle = new Map();
+    targets.forEach(k => (k.vehicles || []).forEach(v => {
+        const name = `${v.make} ${v.model}`;
+        if (!byVehicle.has(name)) byVehicle.set(name, new Set());
+        byVehicle.get(name).add(formatYearRange(v));
+    }));
+    const btn = 'padding:4px 10px;background:var(--bg);border:1px solid var(--border);border-radius:6px;font-size:12px;cursor:pointer;';
+    const hint = inside === 'chip'
+        ? (key.keyway ? `Every chip key on the ${escapeJobText(key.keyway)} keyway. Tap ✕ on one that doesn't fit.` : 'Set this shell\'s keyway (Edit) to match it to chip keys, or add keys below.')
+        : 'Add the keys this shell can replace.';
+    return `
+        <div class="detail-section">
+            <h3>🐚 Shell</h3>
+            <div class="detail-row">
+                <span class="detail-label">Goes inside</span>
+                <select id="shellInsideSelect" onchange="setShellInside(${idx}, this.value)" style="padding:6px 8px;background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:13px;max-width:60%;">
+                    ${Object.keys(SHELL_INSIDE).map(v => `<option value="${v}"${v === inside ? ' selected' : ''}>${SHELL_INSIDE[v]}</option>`).join('')}
+                    ${own ? `<option value="${escapeJobText(inside)}" selected>${escapeJobText(inside)}</option>` : ''}
+                    <option value="__other__">Something else...</option>
+                </select>
+            </div>
+            <div style="font-weight:700;margin-top:12px;">Can replace (${targets.length})</div>
+            <div style="font-size:12px;color:var(--dim);margin:2px 0 6px;">${hint}</div>
+            ${targets.map(k => {
+                const pn = String(k.pn), stock = stockData[pn] || 0;
+                return `<div class="detail-row" style="align-items:center;gap:8px;">
+                    <div onclick="openKey(${DB.indexOf(k)})" style="cursor:pointer;flex:1;min-width:0;">
+                        <div style="font-weight:700;color:var(--accent);">${escapeJobText(pn)}${added.has(shellPnKey(pn)) ? ' <span style="font-size:11px;color:var(--dim);font-weight:400;">added</span>' : ''}</div>
+                        <div style="font-size:12px;color:var(--dim);">Needs ${escapeJobText(shellNeeds(key, [k]))}</div>
+                    </div>
+                    <span style="font-size:12px;white-space:nowrap;color:${stock > 0 ? 'var(--success)' : '#ff9800'};">${stock} in stock</span>
+                    <button title="Doesn't fit" onclick="setShellFits(${idx}, '${jsAttrArg(pn)}', false)" style="${btn}color:#ff4444;">✕</button>
+                </div>`;
+            }).join('')}
+            ${skipped.length ? `<div style="font-size:12px;color:var(--dim);margin-top:10px;">Doesn't fit: ${skipped.map(k =>
+                `<button onclick="setShellFits(${idx}, '${jsAttrArg(k.pn)}', true)" style="${btn}color:var(--text);margin:0 4px 4px 0;">${escapeJobText(k.pn)} ↩</button>`).join('')}</div>` : ''}
+            <div style="display:flex;gap:6px;margin-top:10px;">
+                <input type="text" class="modal-input" id="shellAddPn" placeholder="Add a key by part number..." style="flex:1;" onkeydown="if(event.key==='Enter')addShellKey(${idx})">
+                <button onclick="addShellKey(${idx})" style="${btn}color:var(--accent);">+ Add</button>
+            </div>
+            ${byVehicle.size ? `<details style="margin-top:12px;">
+                <summary style="cursor:pointer;font-weight:700;">Covers ${byVehicle.size} vehicle${byVehicle.size === 1 ? '' : 's'}</summary>
+                ${[...byVehicle].sort((a, b) => a[0].localeCompare(b[0])).map(([name, years]) =>
+                    `<div class="detail-row"><span class="detail-label">${escapeJobText(name)}</span><span class="detail-value" style="text-align:right;">${escapeJobText([...years].sort().join(', '))}</span></div>`).join('')}
+            </details>` : ''}
+        </div>`;
+}
+
+// Save shell fields on the key record, the way setKeyPrimaryFidFcc() does
+function saveShellFields(key, fields) {
+    Object.assign(key, fields);
+    if (key.isCustom) {
+        const ck = customKeys.find(c => String(c.pn) === String(key.pn));
+        if (ck) { Object.assign(ck, fields); ck.lastEdited = new Date().toISOString(); }
+        saveCustomKeys();
+    } else {
+        const orig = getOriginalCatalogPn(String(key.pn));
+        keyInfoOverrides[orig] = Object.assign(keyInfoOverrides[orig] || {}, fields);
+        saveKeyInfoOverrides();
+    }
+}
+
+function setShellInside(idx, value) {
+    const key = DB[idx];
+    if (!key) return;
+    if (value === '__other__') {
+        value = (prompt('What goes inside this shell?', '') || '').trim();
+        if (!value) { openKey(idx, cameFromFcc, cameFromFid, cameFromFidDetail); return; }
+    }
+    saveShellFields(key, { shellInside: value });
+    openKey(idx, cameFromFcc, cameFromFid, cameFromFidDetail);
+}
+
+// Mark a key as fitting the shell or not. Only what differs from the keyway
+// match is kept, so the lists stay short.
+function setShellFits(idx, pn, fits) {
+    const key = DB[idx];
+    if (!key) return;
+    const without = list => (list || []).filter(p => shellPnKey((shellFindKey(p) || { pn: p }).pn) !== shellPnKey(pn));
+    const has = () => shellTargets(key).some(k => shellPnKey(k.pn) === shellPnKey(pn));
+    const fields = { shellAdd: without(key.shellAdd), shellSkip: without(key.shellSkip) };
+    Object.assign(key, fields);
+    if (has() !== fits) (fits ? fields.shellAdd : fields.shellSkip).push(String(pn));
+    saveShellFields(key, fields);
+    openKey(idx, cameFromFcc, cameFromFid, cameFromFidDetail);
+}
+
+function addShellKey(idx) {
+    const text = document.getElementById('shellAddPn').value.trim();
+    if (!text) return;
+    const hit = shellFindKey(text);
+    if (!hit) { toast('No key with part number ' + text); return; }
+    if (isShellKey(hit)) { toast(hit.pn + ' is a shell itself'); return; }
+    setShellFits(idx, String(hit.pn), true);
+}
+
+// A renamed key keeps its place on the shells' lists
+function renameShellPn(oldPn, newPn) {
+    DB.filter(isShellKey).forEach(key => {
+        const fields = {};
+        ['shellAdd', 'shellSkip'].forEach(f => {
+            if ((key[f] || []).some(p => shellPnKey(p) === shellPnKey(oldPn))) {
+                fields[f] = key[f].map(p => shellPnKey(p) === shellPnKey(oldPn) ? String(newPn) : p);
+            }
+        });
+        if (Object.keys(fields).length) saveShellFields(key, fields);
+    });
+}
+
+// What a shell stood in for on a job, kept with the key used: { shellFor,
+// shellNeeds }, or {} for any other key. `keys` are the keys that fit the job's
+// vehicle.
+function shellJobFields(pn, keys) {
+    const key = findDbKey(pn);
+    const row = isShellKey(key) && shellsForKeys(keys).find(r => r.shell === key);
+    return row ? { shellFor: row.makes.map(k => k.pn).join(' / '), shellNeeds: shellNeeds(key, row.makes) } : {};
+}
+
+function shellJobLine(pn, keys) {
+    const f = shellJobFields(pn, keys);
+    return f.shellFor ? `<div style="font-size:11px;color:var(--accent2);margin-top:2px;">🐚 In place of ${escapeJobText(f.shellFor)} · needs ${escapeJobText(f.shellNeeds)}</div>` : '';
+}
+
+// Shells filed as Non-Chip Keys before shells were a type of their own
+// ("TR47 Shell" under FCC ID TR47, the test key's) become Shell Keys under
+// their own part number, with an FID in the shells' 7xx group. shellSetup marks
+// a record as done, so changing one back sticks. Also adds the HU100 shell next
+// to the TR47 and Y159 ones, unless it was deleted, renamed or merged. The edit
+// times are fixed rather than "now", so a device that runs this late never
+// overwrites a change made since on another one.
+function setUpShellKeys() {
+    const changed = [];
+    customKeys.forEach(ck => {
+        if (ck.shellSetup || !isNonChipKeyType(ck.keyType) || !/\bshell\b/i.test(String(ck.pn))) return;
+        const oldFid = lookupFidForFcc(ck.fccid);
+        const at = Date.parse(ck.lastEdited || ck.addedDate || '') || 0;
+        const fields = {
+            keyType: 'Shell Key', fccid: String(ck.pn), shellSetup: true,
+            lastEdited: new Date(at + 1000).toISOString()
+        };
+        [ck, DB.find(k => k.isCustom && String(k.pn) === String(ck.pn))].filter(Boolean).forEach(rec => {
+            Object.assign(rec, fields);
+            delete rec.fccids;
+            delete rec.primaryFidFcc;
+        });
+        changed.push({ pn: String(ck.pn), prefix: oldFid ? oldFid.split('-')[0] : '' });
+    });
+
+    const has = pn => customKeys.some(k => shellPnKey(k.pn) === shellPnKey(pn));
+    const newPn = 'HU100 Shell';
+    const known = DB.some(k => normalizeFccId(String(k.pn)) === normalizeFccId(newPn)) ||
+        deletedCustomKeys.some(t => shellPnKey(t.pn) === shellPnKey(newPn)) ||
+        Object.keys(pnSupersessions).some(o => shellPnKey(o) === shellPnKey(newPn));
+    if (!known && has('TR47 Shell') && has('Y159 Shell')) {
+        const rec = {
+            pn: newPn, brand: null, altParts: null, fccid: newPn, keyway: 'HU100', chip: null,
+            keyType: 'Shell Key', buttons: null, frequency: null, battery: null, notes: null, vehicles: [],
+            isCustom: true, addedDate: '2026-12-31T00:00:00.000Z', isVATS: false, removableSleeve: false, shellSetup: true
+        };
+        customKeys.push(rec);
+        DB.push({ ...rec });
+        changed.push({ pn: newPn, prefix: 'GM' });
+    }
+    if (!changed.length) return 0;
+
+    changed.forEach(({ pn, prefix }) => {
+        if (lookupFidForFcc(pn)) return;
+        const num = getNextFidNumber(prefix || 'OT', 7);
+        if (num !== null) fidAssignments[pn] = (prefix || 'OT') + '-' + formatFidNumber(num);
+        invalidateFidIndex();
+    });
+    saveCustomKeys();
+    saveFidAssignments();
+    return changed.length;
+}
+
 // ===================== VEHICLE WARNINGS =====================
 // Warnings a vehicle carries wherever it is looked up: the year grid, the year
 // page, and the key detail of a key that fits. Each applies to a make, model
@@ -30550,6 +30872,8 @@ function renderVehicleYearPage() {
         html += sectionTitle(`✅ In stock (${stocked.length})`, true);
         html += stocked.map(k => renderYearKeyCard(k, make, model, year)).join('');
     }
+    // Before the keys that are out of stock: a shell may be what finishes the job
+    html += shellVehicleSectionHtml(sorted, true);
     if (others.length) {
         html += sectionTitle(stocked.length ? `Other keys (${others.length})` : `Keys for ${yearLabel} (${others.length}) · none in stock`, !stocked.length);
         html += others.map(k => renderYearKeyCard(k, make, model, year)).join('');
@@ -31625,6 +31949,9 @@ function openVehicleDetail(vehicleKey) {
     }
 
     html += `</div>`;
+
+    const shellCards = shellVehicleSectionHtml(sortedKeys);
+    if (shellCards) html += `<div class="vehicle-section">${shellCards}</div>`;
 
     // Test keys for this vehicle's keyway(s): one card per linked part number,
     // showing that part number's own stock (test keys are counted by PN)
@@ -35201,7 +35528,9 @@ function openJobCompleteModal(jobId) {
 }
 
 function renderJobKeysUsedList(vehicleKey) {
-    const keys = getJobCompatibleKeys(vehicleKey);
+    // The keys that fit, then the shells that can stand in for one of them
+    const fitting = getJobCompatibleKeys(vehicleKey);
+    const keys = fitting.concat(shellsForKeys(fitting).map(r => r.shell));
     if (keys.length === 0) {
         document.getElementById('jobKeysUsedList').innerHTML =
             '<div style="color:var(--dim);font-size:12px;padding:8px 0;">No compatible keys in the database for this vehicle</div>';
@@ -35220,6 +35549,7 @@ function renderJobKeysUsedList(vehicleKey) {
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px;background:var(--bg);border:1px solid ${qty > 0 ? 'var(--accent)' : 'var(--border)'};border-radius:8px;margin-bottom:6px;">
                 <div style="min-width:0;">
                     <div style="font-weight:600;font-size:13px;">${escapeJobText(key.pn)}${discontinuedBadge(key.pn)}</div>
+                    ${shellJobLine(key.pn, fitting)}
                     <div style="font-size:11px;color:var(--dim);">${getKeyFccIds(key).length ? escapeJobText(getKeyFccIds(key).join(', ')) + ' • ' : ''}<span style="color:${stock > 0 ? 'var(--success)' : '#ff4444'};">${stock} in stock</span>${atFrom}</div>
                 </div>
                 <div style="display:flex;align-items:center;gap:10px;flex-shrink:0;">
@@ -35316,12 +35646,14 @@ function saveJobComplete() {
         saveTestKeyInventory();
     }
     if (!record.testKeyPn) delete record.testKeyPn;
+    const fitting = getJobCompatibleKeys(job.vehicleKey);
     record.keysUsed.forEach(k => {
         const dbKey = findDbKey(k.pn);
         k.cost = getKeyUnitCost(k.pn);
         k.kind = keyKindLabel(dbKey, k.pn);
         k.logo = keyLogoLabel(dbKey);
         k.buttons = (dbKey && dbKey.buttons) || '';
+        Object.assign(k, shellJobFields(k.pn, fitting));
     });
     record.partsCost = jobPartsCost(record);
     record.net = jobNet(record);
@@ -35725,7 +36057,7 @@ function renderJobFormKeys() {
     if (!jobForm) return;
     const v = jobFormVehicle();
     const compat = jobFormCompatibleKeys();
-    const pns = compat.map(k => String(k.pn));
+    const pns = compat.concat(shellsForKeys(compat).map(r => r.shell)).map(k => String(k.pn));
     jobForm.extraPns.concat(Object.keys(jobForm.keys)).forEach(pn => { if (!pns.includes(pn)) pns.push(pn); });
     const hint = document.getElementById('jobFormKeysHint');
     hint.textContent = v.make && v.model ? `— ${compat.length} fit${compat.length === 1 ? 's' : ''} ${v.year || ''} ${v.make} ${v.model}`.replace(/\s+/g, ' ') : '';
@@ -35738,7 +36070,7 @@ function renderJobFormKeys() {
         const qty = jobForm.keys[pn] || 0;
         const a = jsArg(pn);
         return `<div class="jf-card${qty > 0 ? ' sel' : ''}" onclick="selectJobFormKey('${a}')" style="cursor:pointer;">
-                <div style="min-width:0;flex:1;">${keyIdentityHtml(pn)}${jobFormStockLine(pn)}</div>
+                <div style="min-width:0;flex:1;">${keyIdentityHtml(pn)}${shellJobLine(pn, compat)}${jobFormStockLine(pn)}</div>
                 ${jobFormStepper(`adjustJobFormKey('${a}', -1)`, `adjustJobFormKey('${a}', 1)`, qty)}
             </div>`;
     }).join('');
@@ -35912,10 +36244,11 @@ function saveJobForm() {
     const when = (dateStr === localDateStr() ? new Date() : new Date(dy, dm - 1, dd, 12)).toISOString();
     const who = currentUser?.displayName || currentUser?.email || 'Unknown';
     const t = jobFormTotals();
+    const fitting = jobFormCompatibleKeys();
     const keysUsed = Object.entries(jobForm.keys).map(([pn, qty]) => {
         const k = findDbKey(pn);
         return { pn: pn, qty: qty, fccid: (k && k.fccid) || '', cost: getKeyUnitCost(pn),
-            kind: keyKindLabel(k, pn), logo: keyLogoLabel(k), buttons: (k && k.buttons) || '' };
+            kind: keyKindLabel(k, pn), logo: keyLogoLabel(k), buttons: (k && k.buttons) || '', ...shellJobFields(pn, fitting) };
     });
     const testKeys = Object.entries(jobForm.testQty).map(([id, qty]) => {
         const [kw, pn] = id.split('\u0001');
@@ -35968,7 +36301,7 @@ function jobKeysUsedHtml(job) {
         const kind = k.kind !== undefined ? k.kind : keyKindLabel(key, k.pn);
         const logo = k.logo !== undefined ? k.logo : keyLogoLabel(key);
         const buttons = String(k.buttons !== undefined ? k.buttons : (key && key.buttons) || '').split(':')[0].trim();
-        const bits = [kind, buttons, logo].filter(Boolean).map(escapeJobText).join(' · ');
+        const bits = [k.shellFor ? 'in place of ' + k.shellFor + (k.shellNeeds ? ' (' + k.shellNeeds + ')' : '') : '', kind, buttons, logo].filter(Boolean).map(escapeJobText).join(' · ');
         return `<div style="font-size:12px;margin-top:4px;"><span style="padding:2px 8px;background:rgba(0,212,255,0.15);border-radius:10px;color:var(--accent);font-weight:600;">${k.qty}× ${escapeJobText(k.pn)}</span>${bits ? ` <span style="color:var(--dim);">${bits}</span>` : ''}</div>`;
     }).join('');
 }
@@ -37518,7 +37851,7 @@ function toggleCustomKeyChipType() {
     const keyType = document.getElementById('customKeyType').value;
     const chipSection = document.getElementById('customKeyChipSection');
     // Hide chip type for Non-Chip Key and Remote Only
-    if (keyType === 'Non-Chip Key' || keyType === 'Remote Only') {
+    if (keyType === 'Non-Chip Key' || keyType === 'Remote Only' || isShellKey({ keyType })) {
         chipSection.style.display = 'none';
         document.getElementById('customKeyChip').value = '';
     } else {
@@ -39038,13 +39371,14 @@ function saveCustomKey() {
         : null;
 
     // Create the new key object. Non-chip keys without an FCC ID default to
-    // their own PN as FCC stand-in (the FID grouping handle, like B44 -> "B44").
+    // their own PN as FCC stand-in (the FID grouping handle, like B44 -> "B44"),
+    // and so do shells.
     const enteredFcc = document.getElementById('customKeyFCC').value.trim();
     const newKey = {
         pn: pn,
         brand: brand || null,
         altParts: altParts.length > 0 ? altParts : null,
-        fccid: enteredFcc || (isNonChipKeyType(keyType) ? String(pn) : null),
+        fccid: enteredFcc || (isNonChipKeyType(keyType) || isShellKey({ keyType }) ? String(pn) : null),
         keyway: keyway || null,
         chip: chip || null,
         keyType: keyType || null,
@@ -39470,7 +39804,7 @@ function toggleVATSFields() {
 function toggleEditCustomKeyMechanical() {
     const keyType = document.getElementById('editCustomKeyType').value;
     const mechanical = isMechanicalKeyType(keyType);
-    document.getElementById('editCustomKeyChipGroup').style.display = isNonChipKeyType(keyType) ? 'none' : '';
+    document.getElementById('editCustomKeyChipGroup').style.display = isNonChipKeyType(keyType) || isShellKey({ keyType }) ? 'none' : '';
     document.getElementById('editCustomKeyButtonsGroup').style.display = mechanical ? 'none' : '';
     document.getElementById('editCustomKeyFrequencyGroup').style.display = mechanical ? 'none' : '';
 }
@@ -39574,7 +39908,7 @@ function saveEditCustomKey() {
 
     // A non-chip key has no chip and can't be VATS — drop values left in
     // fields the key-type switch only hides
-    if (isNonChipKeyType(key.keyType)) {
+    if (isNonChipKeyType(key.keyType) || isShellKey(key)) {
         key.chip = null;
         key.isVATS = false;
         key.secondaryKeyPartNumber = null;
